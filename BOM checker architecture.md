@@ -510,7 +510,7 @@ A BOM doesn't have to come from a file. This is also the quickest way to test su
 - **Multi-unit parts** are merged by reference and included if any unit passes. A warning is shown when units disagree: IC17 in *Basic* has inconsistent flags across its units.
 
 **Building the table**
-- **Grouping:** rows are grouped like the Symbol Fields Table, by the project's group-by fields (`bom_settings`; Value + Footprint in the example). A group is **split** if its supplier part numbers differ, so no part number is lost. References are sorted naturally, and Qty is the number of unique references.
+- **Grouping:** rows are grouped like the Symbol Fields Table, by the project's group-by fields (`bom_settings`; Value + Footprint in the example). A group is **split** if its supplier part numbers differ, so no part number is lost. An empty part number isn't a difference (#98): a part without one joins the parts that have one (`joinMissingNumbers`), unless it would fit two of the groups split off. References are sorted naturally, and Qty is the number of unique references.
 - **Columns:** supplier fields are detected by name. Other non-empty fields go through the same mapping dialog as CSV import. Always-empty fields, such as `MF`, `MP` and `PN` in the example, are hidden.
 - **Golden test:** the DCP405plus project at commit `4d7d253` must give Default = 366 parts / 124 rows matching `BOM example.csv`, and Basic = 322 parts / 119 rows.
   - The CSV has one extra row, `M1`, which isn't in the current schematics, so the CSV was probably exported from a slightly different revision.

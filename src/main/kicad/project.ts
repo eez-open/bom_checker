@@ -370,27 +370,81 @@ function usedFields(parts: readonly Part[]): Set<string> {
 /**
  * Groups parts like KiCad's Symbol Fields Table: by the project's group-by
  * fields (Value and Footprint by default). Parts with different supplier
- * part numbers are never merged, so no part number is lost.
+ * part numbers are never merged, so no part number is lost. A part without
+ * a supplier's part number isn't different, though: it joins the parts
+ * that have one, as KiCad shows them in one row (#98), when only one set
+ * of their part numbers fits it.
  */
 function groupParts(
     parts: readonly Part[],
     groupFields: readonly string[]
 ): Part[][] {
-    const supplierFields = [...usedFields(parts)].filter(name =>
-        ALL_SUPPLIERS.some(s => s.headerPattern.test(name))
+    const supplierFields = [...usedFields(parts)].filter(
+        name =>
+            !groupFields.includes(name) &&
+            ALL_SUPPLIERS.some(s => s.headerPattern.test(name))
     );
-    const keyFields = [...new Set([...groupFields, ...supplierFields])];
 
-    const groups = new Map<string, Part[]>();
-    for (const part of [...parts].sort((a, b) =>
-        compareReferences(a.reference, b.reference)
-    )) {
+    // KiCad's rows, each split by the parts' supplier part numbers.
+    const kicadRows = new Map<string, Map<string, Part[]>>();
+    for (const part of [...parts].sort(byReference)) {
         const key = JSON.stringify(
-            keyFields.map(name => fieldValue(part, name))
+            groupFields.map(name => fieldValue(part, name))
         );
-        groups.set(key, [...(groups.get(key) ?? []), part]);
+        const numbers = JSON.stringify(
+            supplierFields.map(name => fieldValue(part, name))
+        );
+        const row = kicadRows.get(key) ?? new Map<string, Part[]>();
+        kicadRows.set(key, row);
+        row.set(numbers, [...(row.get(numbers) ?? []), part]);
     }
-    return [...groups.values()];
+    return [...kicadRows.values()]
+        .flatMap(row => joinMissingNumbers([...row.values()], supplierFields))
+        .sort((a, b) => byReference(a[0]!, b[0]!));
+}
+
+function byReference(a: Part, b: Part): number {
+    return compareReferences(a.reference, b.reference);
+}
+
+/**
+ * Joins groups of one KiCad row whose part numbers differ only where one
+ * of them has none (#98). The groups with the most part numbers go first
+ * and take in the others; a group that two of them would fit stays on its
+ * own, since which part numbers it should have isn't known.
+ */
+function joinMissingNumbers(
+    groups: readonly Part[][],
+    fields: readonly string[]
+): Part[][] {
+    const filled = (values: readonly string[]) => values.filter(Boolean).length;
+    const ordered = groups
+        .map(parts => ({
+            parts: [...parts],
+            values: fields.map(name => fieldValue(parts[0]!, name))
+        }))
+        .sort((a, b) => filled(b.values) - filled(a.values));
+    const joined: typeof ordered = [];
+    for (const group of ordered) {
+        const fits = joined.filter(other =>
+            other.values.every(
+                (value, i) =>
+                    value === "" ||
+                    group.values[i] === "" ||
+                    value === group.values[i]
+            )
+        );
+        const [target] = fits;
+        if (fits.length === 1 && target) {
+            target.parts.push(...group.parts);
+            target.values = target.values.map(
+                (value, i) => value || group.values[i]!
+            );
+        } else {
+            joined.push(group);
+        }
+    }
+    return joined.map(group => group.parts.sort(byReference));
 }
 
 /** The BOM table: one row per group, with the fields in the project's

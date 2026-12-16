@@ -132,7 +132,7 @@ Every change can be undone with **Ctrl+Z** and redone with **Ctrl+Y**, or with t
 
 ### From a KiCad 10 project
 
-**Import KiCad…** (Ctrl+K): choose the `.kicad_pro` file and, if the project has several design variants, the variant. Symbols that are *DNP* or *excluded from the bill of materials* in that variant are left out, also when the setting comes from their sheet; the variant's own part numbers and values are used. Rows are grouped like KiCad's Symbol Fields Table. Only KiCad 10 projects are supported: open older projects in KiCad 10 and save them first.
+**Import KiCad…** (Ctrl+K): choose the `.kicad_pro` file and, if the project has several design variants, the variant. Symbols that are *DNP* or *excluded from the bill of materials* in that variant are left out, also when the setting comes from their sheet; the variant's own part numbers and values are used. Rows are grouped like KiCad's Symbol Fields Table, except that parts with different part numbers for a supplier get rows of their own, so no part number is lost. A part without a supplier's part number stays in the row of the parts that have one, e.g. a capacitor added later without the Arrow numbers of the others (unless the row is split by part numbers, when it can't be told which it belongs to). Only KiCad 10 projects are supported: open older projects in KiCad 10 and save them first.
 
 ### Part-number cells
 

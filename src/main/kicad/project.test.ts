@@ -178,6 +178,54 @@ describe("KiCad hierarchy", () => {
         ]);
     });
 
+    it("keeps parts without a supplier's part number in KiCad's row (#98)", async () => {
+        const part = (reference: string, value: string, extra: string) =>
+            symbol(
+                reference,
+                value,
+                `(path "/${ROOT_UUID}" (reference "${reference}") (unit 1))`,
+                extra
+            );
+        const project = await loadKicadProject(
+            "/p/test.kicad_pro",
+            files({
+                "test.kicad_pro": PROJECT_JSON,
+                "test.kicad_sch": schematic(
+                    ROOT_UUID,
+                    [
+                        // C2 and C3 lack some of C1's part numbers.
+                        part(
+                            "C1",
+                            "1n",
+                            '(property "DigiKey" "D-1N") (property "Arrow (EUROPE)" "A-1N")'
+                        ),
+                        part("C2", "1n", '(property "DigiKey" "D-1N")'),
+                        part("C3", "1n", ""),
+                        // C6 would fit C4 as well as C5.
+                        part("C4", "10n", '(property "DigiKey" "D-10N-A")'),
+                        part("C5", "10n", '(property "DigiKey" "D-10N-B")'),
+                        part("C6", "10n", "")
+                    ].join(" ")
+                )
+            })
+        );
+        const { table } = project.variants[0]!;
+        expect(table.headers).toEqual([
+            "Reference",
+            "Value",
+            "Qty",
+            "Footprint",
+            "Arrow (EUROPE)",
+            "DigiKey"
+        ]);
+        expect(table.rows).toEqual([
+            ["C1,C2,C3", "1n", "3", "R_0603", "A-1N", "D-1N"],
+            ["C4", "10n", "1", "R_0603", "", "D-10N-A"],
+            ["C5", "10n", "1", "R_0603", "", "D-10N-B"],
+            ["C6", "10n", "1", "R_0603", "", ""]
+        ]);
+    });
+
     it("rejects schematics from KiCad 9 and older", async () => {
         const load = loadKicadProject(
             "/p/test.kicad_pro",
