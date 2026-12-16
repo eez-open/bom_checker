@@ -78,10 +78,10 @@ Any third-party library that might need replacing is used from **one module only
 ### 3.2 Maintenance practices (set up in milestone 1)
 
 - **Updates:** the lockfile is committed. Dependabot opens dependency-update PRs.
-- **CI:** every PR runs lint, type checks, tests and both platform builds. Since 0.10.0, GitHub Actions is disabled for the repository to stay within the account's Actions storage; the same checks and builds run locally (README, "Testing and releases"), and the workflow is kept.
+- **CI:** every push to `main` and every PR runs lint, type checks, tests and both platform builds, with the end-to-end tests on the packaged apps. From 0.10.0 to 0.15.0 GitHub Actions was disabled for the then private repository, to stay within the account's Actions storage, and the same ran locally (README, "Testing and releases"); since 0.16.0 the repository is public and CI runs again.
 - **Documentation** in `docs/`: developer setup, this architecture document, "Adding a supplier", the upgrade checklist (Electron, SheetJS) and a CHANGELOG.
 - **New dependencies** need a stated reason in the PR. Node, Electron and browser APIs come first.
-- **Releases** are tagged in git. The Windows and Linux installers are attached to a GitHub Release: by CI, or, while Actions is disabled, from local builds.
+- **Releases** are tagged in git. A tag makes CI create a draft GitHub Release and attach the Windows and Linux installers; it's published once tried.
 
 ---
 

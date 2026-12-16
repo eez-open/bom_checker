@@ -84,14 +84,15 @@ If Electron prints `bad option: --remote-debugging-port` or starts as plain Node
 
 ## Testing and releases
 
-GitHub Actions is disabled for this repository (since 0.10.0, to stay within the account's Actions storage), so tests and builds run locally. `.github/workflows/ci.yml` is kept for when it's enabled again.
+GitHub Actions (`.github/workflows/ci.yml`) runs `npm run check` for every push to `main` and every pull request, then builds the Windows and Linux packages and runs the end-to-end tests on the packaged apps. It was disabled from 0.10.0 to 0.15.0, while the repository was private, to stay within the account's Actions storage; since 0.16.0 the repository is public and Actions runs again.
 
-Before merging a branch: `npm run check`, then `npm run build` and `npm run test:e2e`.
+Before pushing: `npm run check`, then `npm run build` and `npm run test:e2e`.
 
-1. Update the version in `package.json` (and `package-lock.json`) and the `CHANGELOG.md`; merge.
-2. Windows: `npm run dist:win`, then smoke-test the installer's app with `E2E_APP_PATH=release/win-unpacked/eez-bom-checker.exe npx playwright test`.
-3. Linux, on a Linux machine: `npm ci`, `npm run dist:linux`, then `xvfb-run --auto-servernum npx playwright test` with `E2E_APP_PATH=release/linux-unpacked/eez-bom-checker`.
-4. Tag the merge commit (`git tag v0.2.0`), push the tag, and create the release with the installers: `gh release create v0.2.0 --draft --title "EEZ BOM checker 0.2.0"`, then `gh release upload v0.2.0` with the files from `release/` on each machine (`*.exe`; `*.AppImage` and `*.deb`). Review the draft and publish it.
+1. Update the version in `package.json` (and `package-lock.json`) and the `CHANGELOG.md`; push to `main`.
+2. Tag the commit (`git tag v0.2.0`) and push the tag. CI creates a draft release, *EEZ BOM checker 0.2.0*, and attaches the Windows installer (`*.exe`) and the Linux packages (`*.AppImage`, `*.deb`) once their smoke tests pass.
+3. Write the release notes in the draft (`gh release edit v0.2.0 --notes-file notes.md`). A draft is visible only to people with write access to the repository: let them try the installers, then publish it.
+
+Without CI, the same can be done locally: `npm run dist:win`, then `E2E_APP_PATH=release/win-unpacked/eez-bom-checker.exe npx playwright test`; on Linux, `npm ci`, `npm run dist:linux`, then `xvfb-run --auto-servernum npx playwright test` with `E2E_APP_PATH=release/linux-unpacked/eez-bom-checker`; and `gh release upload v0.2.0` with the files from `release/`.
 
 Upgrading Electron and other major dependencies: [docs/upgrade-checklist.md](docs/upgrade-checklist.md).
 

@@ -1,6 +1,6 @@
 # Upgrade checklist
 
-Dependabot opens update PRs weekly (npm) and monthly (GitHub Actions). GitHub Actions is disabled for the repository, so check out an update PR and run `npm run check`, `npm run build` and `npm run test:e2e` locally before merging it; minor and patch updates need nothing more. The upgrades below need a person.
+Dependabot opens update PRs weekly (npm) and monthly (GitHub Actions). CI runs the checks, the builds and the end-to-end tests on each update PR; minor and patch updates that pass need nothing more. The upgrades below need a person.
 
 ## Electron (about every 6 months)
 
