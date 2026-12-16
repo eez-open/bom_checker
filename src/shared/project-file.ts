@@ -318,9 +318,92 @@ const MIGRATIONS: Partial<Record<number, Migration>> = {
     // Version 9 adds rows that are ordered up to a price break (#86).
     8: data => data,
     // Version 10 marks BOMs that Unify changed until KiCad has the changes
-    // (#96).
-    9: data => data
+    // (#96), and Farnell has an API (#101).
+    9: farnellColumnToSupplier
 };
+
+/**
+ * Before Farnell had an API (#101), a column named Farnell, Newark or
+ * element14 was a column of the user's own, e.g. from a KiCad field of
+ * that name. The first such text column becomes Farnell's part-number
+ * column, with its KiCad values for Sync KiCad…, unless the BOM has one.
+ */
+function farnellColumnToSupplier(
+    data: Record<string, unknown>
+): Record<string, unknown> {
+    const { customColumns, suppliers, rows } = data;
+    if (
+        !Array.isArray(customColumns) ||
+        !Array.isArray(suppliers) ||
+        !Array.isArray(rows) ||
+        suppliers.includes("farnell")
+    ) {
+        return data;
+    }
+    const column: unknown = customColumns.find(
+        column =>
+            isRecord(column) &&
+            column.type === "text" &&
+            typeof column.name === "string" &&
+            FARNELL_HEADER.test(column.name.trim())
+    );
+    if (!isRecord(column) || typeof column.id !== "string") {
+        return data;
+    }
+    const id = column.id;
+    const customKey = `custom:${id}`;
+    const source = isRecord(data.source) ? data.source : undefined;
+    const kicadValues = isRecord(source?.kicadValues)
+        ? Object.fromEntries(
+              Object.entries(source.kicadValues).map(([reference, values]) => [
+                  reference,
+                  isRecord(values) && customKey in values
+                      ? renameKey(values, customKey, "pn:farnell")
+                      : values
+              ])
+          )
+        : undefined;
+    return {
+        ...data,
+        ...(source && kicadValues
+            ? { source: { ...source, kicadValues } }
+            : {}),
+        suppliers: SUPPLIER_IDS.filter(
+            supplier => supplier === "farnell" || suppliers.includes(supplier)
+        ),
+        customColumns: customColumns.filter(other => other !== column),
+        rows: rows.map((row: unknown) => {
+            if (!isRecord(row) || !isRecord(row.custom)) {
+                return row;
+            }
+            const { [id]: value, ...custom } = row.custom;
+            const partNumber =
+                typeof value === "string" ? value.trim() : undefined;
+            return {
+                ...row,
+                custom,
+                partNumbers: {
+                    ...(isRecord(row.partNumbers) ? row.partNumbers : {}),
+                    ...(partNumber ? { farnell: partNumber } : {})
+                }
+            };
+        })
+    };
+}
+
+/** Names of a column of the user's own that are taken for Farnell's: only
+ *  these, unlike `SUPPLIERS.farnell.headerPattern`, so that e.g. a
+ *  "Farnell link" column stays. */
+const FARNELL_HEADER = /^(farnell|newark|element-?14)$/i;
+
+function renameKey(
+    record: Record<string, unknown>,
+    from: string,
+    to: string
+): Record<string, unknown> {
+    const { [from]: value, ...rest } = record;
+    return { ...rest, [to]: value };
+}
 
 const NO_COLLECTED_DATA = { results: {}, runs: {} };
 

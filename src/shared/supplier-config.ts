@@ -14,6 +14,7 @@ export const ACCOUNT_IDS = [
     "mouser",
     "tme",
     "lcsc",
+    "farnell",
     "arrow"
 ] as const;
 export type AccountId = (typeof ACCOUNT_IDS)[number];
@@ -171,6 +172,69 @@ const DIGIKEY_CURRENCIES = CURRENCIES.map(([code]) => ({
     value: code,
     label: currencyLabel(code)
 }));
+
+/** element14's stores (#101): Farnell in Europe, Newark in the Americas,
+ *  element14 in Asia and the Pacific, CPC in the UK and Ireland; the
+ *  `storeInfo.id` of its API and the currency each store sells in, which
+ *  the API's answers don't name. */
+export const FARNELL_STORES = [
+    { id: "au.element14.com", country: "Australia", currency: "AUD" },
+    { id: "at.farnell.com", country: "Austria", currency: "EUR" },
+    { id: "be.farnell.com", country: "Belgium", currency: "EUR" },
+    { id: "bg.farnell.com", country: "Bulgaria", currency: "EUR" },
+    { id: "canada.newark.com", country: "Canada", currency: "CAD" },
+    { id: "www.element14.cn", country: "China", currency: "CNY" },
+    { id: "cz.farnell.com", country: "Czech Republic", currency: "CZK" },
+    { id: "dk.farnell.com", country: "Denmark", currency: "DKK" },
+    { id: "ee.farnell.com", country: "Estonia", currency: "EUR" },
+    { id: "fi.farnell.com", country: "Finland", currency: "EUR" },
+    { id: "fr.farnell.com", country: "France", currency: "EUR" },
+    { id: "de.farnell.com", country: "Germany", currency: "EUR" },
+    { id: "hk.element14.com", country: "Hong Kong", currency: "HKD" },
+    { id: "hu.farnell.com", country: "Hungary", currency: "HUF" },
+    { id: "in.element14.com", country: "India", currency: "INR" },
+    { id: "ie.farnell.com", country: "Ireland", currency: "EUR" },
+    { id: "cpcireland.farnell.com", country: "Ireland, CPC", currency: "EUR" },
+    { id: "il.farnell.com", country: "Israel", currency: "USD" },
+    { id: "it.farnell.com", country: "Italy", currency: "EUR" },
+    { id: "lv.farnell.com", country: "Latvia", currency: "EUR" },
+    { id: "lt.farnell.com", country: "Lithuania", currency: "EUR" },
+    { id: "my.element14.com", country: "Malaysia", currency: "MYR" },
+    { id: "mexico.newark.com", country: "Mexico", currency: "USD" },
+    { id: "nl.farnell.com", country: "Netherlands", currency: "EUR" },
+    { id: "nz.element14.com", country: "New Zealand", currency: "NZD" },
+    { id: "no.farnell.com", country: "Norway", currency: "NOK" },
+    { id: "ph.element14.com", country: "Philippines", currency: "PHP" },
+    { id: "pl.farnell.com", country: "Poland", currency: "PLN" },
+    { id: "pt.farnell.com", country: "Portugal", currency: "EUR" },
+    { id: "ro.farnell.com", country: "Romania", currency: "RON" },
+    { id: "sg.element14.com", country: "Singapore", currency: "SGD" },
+    { id: "sk.farnell.com", country: "Slovakia", currency: "EUR" },
+    { id: "si.farnell.com", country: "Slovenia", currency: "EUR" },
+    { id: "kr.element14.com", country: "South Korea", currency: "KRW" },
+    { id: "es.farnell.com", country: "Spain", currency: "EUR" },
+    { id: "se.farnell.com", country: "Sweden", currency: "SEK" },
+    { id: "ch.farnell.com", country: "Switzerland", currency: "CHF" },
+    { id: "tw.element14.com", country: "Taiwan", currency: "TWD" },
+    { id: "th.element14.com", country: "Thailand", currency: "THB" },
+    { id: "tr.farnell.com", country: "Turkey", currency: "EUR" },
+    { id: "uk.farnell.com", country: "United Kingdom", currency: "GBP" },
+    { id: "cpc.farnell.com", country: "United Kingdom, CPC", currency: "GBP" },
+    { id: "www.newark.com", country: "United States", currency: "USD" },
+    { id: "vn.element14.com", country: "Vietnam", currency: "USD" }
+] as const;
+
+export type FarnellStore = (typeof FARNELL_STORES)[number];
+
+const DEFAULT_FARNELL_STORE = "si.farnell.com";
+
+/** The store chosen in Farnell's settings (#101). */
+export function farnellStore(config: SupplierConfig | undefined): FarnellStore {
+    return (
+        FARNELL_STORES.find(store => store.id === config?.store) ??
+        FARNELL_STORES.find(store => store.id === DEFAULT_FARNELL_STORE)!
+    );
+}
 
 export const SUPPLIER_SETTINGS: Record<AccountId, SupplierSettingsInfo> = {
     digikey: {
@@ -363,6 +427,51 @@ export const SUPPLIER_SETTINGS: Record<AccountId, SupplierSettingsInfo> = {
             ...rateLimitFields({
                 minIntervalMs: 1000,
                 perMinute: 60,
+                perDay: 1000
+            })
+        ]
+    },
+    farnell: {
+        docsUrl: "https://partner.element14.com/",
+        fields: [
+            {
+                key: "apiKey",
+                label: "API key",
+                kind: "secret",
+                group: "credentials",
+                help: "The key of your application on partner.element14.com; one key works for Farnell, Newark and element14."
+            },
+            {
+                key: "customerId",
+                label: "Customer ID",
+                kind: "secret",
+                group: "credentials",
+                help: "Optional: with the secret key, for your account's contract prices. Both come from your Farnell account manager."
+            },
+            {
+                key: "secretKey",
+                label: "Secret key",
+                kind: "secret",
+                group: "credentials",
+                help: "Optional: the secret key for contract prices, which signs the requests and is never sent."
+            },
+            {
+                key: "store",
+                label: "Store",
+                kind: "select",
+                group: "options",
+                default: DEFAULT_FARNELL_STORE,
+                options: FARNELL_STORES.map(store => ({
+                    value: store.id,
+                    label: `${store.country} — ${store.id} (${store.currency})`
+                })),
+                help:
+                    "The store of your country; its prices, stock and currency. " +
+                    "Croatia has none; Slovenia's sells in EUR."
+            },
+            ...rateLimitFields({
+                minIntervalMs: 500,
+                perMinute: 0,
                 perDay: 1000
             })
         ]

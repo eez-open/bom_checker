@@ -11,7 +11,7 @@ Based on: `BOM checker project scope.md`, the clarifications in section 2, and r
 |---|---|
 | Platform | Electron + TypeScript, React UI. Windows x64 and Linux x64 (Ubuntu 22.04+ / Mint 21+) builds |
 | Process split | All file access, secrets and supplier API calls run in the Electron **main process**. The UI (renderer) sees an API key only when the user shows or copies it in supplier settings |
-| Suppliers | Built-in plugins behind one interface: **DigiKey** (Product Information API v4), **Mouser** (Search API v1), **TME** (API v2), **LCSC** and **Arrow** (Pricing & Availability API v4, one supplier per inventory source). Nothing to install separately |
+| Suppliers | Built-in plugins behind one interface: **DigiKey** (Product Information API v4), **Mouser** (Search API v1), **TME** (API v2), **LCSC**, **Farnell** (element14 Product Search API, also Newark and element14) and **Arrow** (Pricing & Availability API v4, one supplier per inventory source). Nothing to install separately |
 | Storage | One BOM = one project file (`.eezbom`, JSON). App settings and the encrypted credential vault live in the user's app-data folder. No database |
 | Calculated columns | Order Qty, Unit price, Total price, Availability and Best price are **calculated, not stored**, so changing Qty updates them instantly without collecting again |
 | Security | Credentials encrypted with AES-256-GCM using a key derived from the user's password (scrypt). Unlocked once per session |
@@ -145,7 +145,7 @@ No file the app writes holds absolute paths (#34). `source.path` is stored relat
 
 ```ts
 interface Project {
-  schemaVersion: 10;                    // 2 added `collected`, 3 `buildQuantity`, 4 `source.kicadValues`, 5 decimal `qty` and `manualSuppliers`, 6 left `collected` out, 7 price breaks and one-time items of suppliers without an API, 8 left their prices out and added `id`, 9 added `rows[].buyToBreak`, 10 `source.unifiedAt`
+  schemaVersion: 10;                    // 2 added `collected`, 3 `buildQuantity`, 4 `source.kicadValues`, 5 decimal `qty` and `manualSuppliers`, 6 left `collected` out, 7 price breaks and one-time items of suppliers without an API, 8 left their prices out and added `id`, 9 added `rows[].buyToBreak`, 10 `source.unifiedAt` and Farnell (#101: a text column of the user's own named Farnell, Newark or element14 becomes Farnell's part numbers)
   id?: string;                          // random; finds the data kept on the computer for a moved BOM (#68)
   source: { kind: 'manual' | 'csv' | 'kicad'; path?: string; variant?: string; importedAt?: string; unifiedAt?: string };  // path: relative to the file (#34); unifiedAt: changed by Unify, not yet in KiCad (#96)
   suppliers: SupplierId[];              // suppliers that have a part-number column in this BOM
@@ -375,6 +375,14 @@ interface SupplierContext {
 - **Unused access** is disabled after 180 days (#82): `inactivityLimitDays` in LCSC's settings info. The session records when a supplier last answered a lookup (Collect or Test connection) in `usage.json`; LCSC's settings show it with the days left (`shared/inactivity.ts`), and main warns when the app starts with fewer than 30 left. The credentials are locked then, so a recorded connection stands for "LCSC is set up"; removing its credentials or resetting the vault forgets it.
 - **Currency:** `currency=EUR`. The guide says it applies only when asking for prices alone, so when a full answer has another currency the plugin asks again with `returnInformation=ProductPricing`.
 - **Data:** `standardPricing` breaks (no account prices), `quantityAvailable`, `minimumOrderQuantity` / `incrementQuantity`. Lifecycle is only `isOnSale` (Active / Not orderable); RoHS comes from `productParameters` when present.
+
+**Farnell notes** (#101; from element14's documentation and KiCost's element14 module, not yet tried with a real key)
+- **API:** element14's Product Search API, `GET https://api.element14.com/catalog/products` with `term=id:<order code>` or `term=manuPartNum:<MPN>`, `storeInfo.id`, `callInfo.apiKey` (in the URL, so redacted from logs like Mouser's), `callInfo.responseDataFormat=json`, `resultsSettings.responseGroup=large` and `versionNumber=1.5`. The answer is wrapped in `premierFarnellPartNumberReturn` or `manufacturerPartNumberSearchReturn`, whose `products` may be a single object. One part per call.
+- **Order of searches:** digits only (5–8, Farnell's order codes) → id, then MPN; Newark-like codes (`94AC1234`) → MPN, then id; anything else → MPN only. Matched with the rules in 6.2; an MPN search with products but no match lets the user choose (`askWhenUnsure`).
+- **Stores:** Farnell (Europe), Newark (Americas), element14 (Asia-Pacific) and CPC, `FARNELL_STORES` in `shared/supplier-config.ts`. Answers don't name a currency, so each store has its own, from KiCost's table; the setting *Store* picks one (default `si.farnell.com`, EUR).
+- **Contract prices:** with a customer ID and secret key, `userInfo.customerId`, `userInfo.timestamp` (UTC, milliseconds, ±10 minutes) and `userInfo.signature` = Base64 of HMAC-SHA1(secret key, operation name + timestamp), the operation being `searchByPremierFarnellPartNumber` or `searchByManufacturerPartNumber`. `priceKind` is then "account", else "list".
+- **Errors:** the API gateway answers HTTP 403 with *Developer Inactive* (AuthError), *Developer Over Qps* (ThrottledError, 1 s) or *Developer Over Rate* (QuotaExceededError), also in `X-Mashery-Error-Code`; only 403 bodies are searched for them. API faults carry codes: 200001 / 200004 (invalid order code / MPN) mean not found, 1000xx (timestamp, signature, customer) are AuthErrors. Default limits: 2 calls per second, 1,000 per day.
+- **Data:** `inv` (else `stock.level`), `translatedMinimumOrderQuality`, `orderMultiples`, `prices[].from` / `cost`, `packageName`, `rohsStatusCode`, technical datasheet (`type` "T") first, `productURL` or a search of the store. `farnellLifecycle` takes the most severe of `productStatus` (STOCKED, DIRECT_SHIP, NO_LONGER_STOCKED, NO_LONGER_MANUFACTURED), `releaseStatusCode` (1 new, 2 and 4 active, 6 to be discontinued, 7 discontinued) and `isSpecialOrder`.
 
 ---
 

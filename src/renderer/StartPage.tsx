@@ -36,7 +36,7 @@ export function StartPage({ dragging }: { dragging: boolean }) {
                 <h1>EEZ BOM checker</h1>
                 <p className="muted">
                     Check stock and prices of your bill of materials at DigiKey,
-                    Mouser, TME and LCSC.
+                    Mouser, TME, LCSC, Farnell and Arrow.
                 </p>
                 <button
                     type="button"

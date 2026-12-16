@@ -6,7 +6,10 @@ const ALLOWED_HOSTS = [
     new RegExp(String.raw`^([a-z0-9-]+\.)*digikey\.${TOP_LEVEL}$`),
     new RegExp(String.raw`^([a-z0-9-]+\.)*mouser\.${TOP_LEVEL}$`),
     /^([a-z0-9-]+\.)*tme\.eu$/,
-    /^([a-z0-9-]+\.)*lcsc\.com$/
+    /^([a-z0-9-]+\.)*lcsc\.com$/,
+    // Farnell, Newark and element14 (#101).
+    /^([a-z0-9-]+\.)*(farnell|newark|element14)\.com$/,
+    /^([a-z0-9-]+\.)*element14\.cn$/
 ];
 
 export function isAllowedExternalUrl(url: string): boolean {

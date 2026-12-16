@@ -37,12 +37,17 @@ describe("settings", () => {
             perMinute: 60,
             perDay: 1000
         });
+        expect(settings.suppliers.farnell).toMatchObject({
+            store: "si.farnell.com",
+            minIntervalMs: 500,
+            perDay: 1000
+        });
     });
 
     it("keeps valid values and replaces invalid ones", () => {
         const settings = normalizeSettings({
             general: {
-                supplierOrder: ["tme", "farnell", "tme"],
+                supplierOrder: ["tme", "newark", "tme"],
                 decimalSeparator: "dot"
             },
             suppliers: {

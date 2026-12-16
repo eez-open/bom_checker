@@ -16,7 +16,7 @@ import {
 function sampleProject() {
     const { project, column } = addCustomColumn(
         addSupplier(createProject(), "mouser"),
-        "Farnell",
+        "Conrad",
         "text"
     );
     return addRow(
@@ -100,7 +100,7 @@ describe("project file", () => {
 
     it("rejects unknown suppliers", () => {
         expect(() =>
-            parseProjectFile(fileWith({ suppliers: ["farnell"] }))
+            parseProjectFile(fileWith({ suppliers: ["newark"] }))
         ).toThrow(/damaged/);
     });
 
@@ -149,6 +149,63 @@ describe("older project files", () => {
         const project = parseProjectFile(JSON.stringify(version2));
         expect(project.schemaVersion).toBe(PROJECT_SCHEMA_VERSION);
         expect(project.buildQuantity).toBe(1);
+    });
+
+    it("makes a version 9 file's Farnell column Farnell's part numbers (#101)", () => {
+        // Columns of the user's own, as an older version made them.
+        const column = (id: string, name: string, type = "text") => ({
+            id,
+            name,
+            type
+        });
+        const version9 = {
+            ...addRow(
+                addRow(
+                    addSupplier(createProject(), "mouser"),
+                    createRow({
+                        reference: "D1",
+                        partNumbers: { mouser: "512-BAV99" },
+                        custom: { f: " 2675152 ", n: "x" }
+                    })
+                ),
+                createRow({ reference: "D2", custom: { f: "" } })
+            ),
+            customColumns: [column("f", "Farnell"), column("n", "Notes")],
+            source: {
+                kind: "kicad",
+                kicadValues: { D1: { value: "BAV99", "custom:f": "2675152" } }
+            },
+            schemaVersion: 9
+        };
+        const project = parseProjectFile(JSON.stringify(version9));
+        expect(project.suppliers).toEqual(["mouser", "farnell"]);
+        expect(project.customColumns.map(c => c.name)).toEqual(["Notes"]);
+        expect(project.rows.map(row => row.partNumbers)).toEqual([
+            { mouser: "512-BAV99", farnell: "2675152" },
+            {}
+        ]);
+        expect(project.rows.map(row => row.custom)).toEqual([{ n: "x" }, {}]);
+        expect(project.source.kicadValues).toEqual({
+            D1: { value: "BAV99", "pn:farnell": "2675152" }
+        });
+
+        // A number column, or a BOM with Farnell's column, stays as it is.
+        const kept = (project: Project, columns: unknown[]) =>
+            parseProjectFile(
+                JSON.stringify({
+                    ...project,
+                    customColumns: columns,
+                    schemaVersion: 9
+                })
+            ).customColumns;
+        expect(
+            kept(createProject(), [column("f", "Newark", "number")])
+        ).toHaveLength(1);
+        expect(
+            kept(addSupplier(createProject(), "farnell"), [
+                column("f", "element14")
+            ])
+        ).toHaveLength(1);
     });
 
     it("rejects a build quantity below 1", () => {

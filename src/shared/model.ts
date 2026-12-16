@@ -8,6 +8,7 @@ export const SUPPLIER_IDS = [
     "mouser",
     "tme",
     "lcsc",
+    "farnell",
     "arrow-europe",
     "arrow-acna",
     "arrow-asia",

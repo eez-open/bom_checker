@@ -105,6 +105,38 @@ export function lcscLifecycle(
     return isOnSale === false ? "not-orderable" : null;
 }
 
+const FARNELL_STATUS: Record<string, Lifecycle> = {
+    STOCKED: "active",
+    DIRECT_SHIP: "active",
+    NO_LONGER_STOCKED: "eol",
+    NO_LONGER_MANUFACTURED: "obsolete"
+};
+
+/** Farnell's `releaseStatusCode` (#101): 1 extending the range, 2 direct
+ *  ship, 4 active, 6 to be discontinued, 7 discontinued. */
+const FARNELL_RELEASE: Record<number, Lifecycle> = {
+    1: "new",
+    2: "active",
+    4: "active",
+    6: "eol",
+    7: "obsolete"
+};
+
+/** Farnell's `productStatus`, `releaseStatusCode` and `isSpecialOrder`
+ *  (#101); the most severe one counts. */
+export function farnellLifecycle(
+    status: string | null | undefined,
+    releaseStatus: number | null,
+    specialOrder: boolean
+): Lifecycle | null {
+    const values = [
+        FARNELL_STATUS[status?.trim().toUpperCase() ?? ""],
+        releaseStatus === null ? undefined : FARNELL_RELEASE[releaseStatus],
+        specialOrder ? ("special-order" as const) : undefined
+    ].filter(isDefined);
+    return values.length > 0 ? mostSevere(values) : null;
+}
+
 /** TME reports a set of flags; the most severe one counts. */
 export function tmeLifecycle(flags: readonly string[]): Lifecycle {
     return mostSevere(

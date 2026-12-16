@@ -24,6 +24,7 @@ test("protects supplier credentials with a password", async () => {
             "TME",
             "Mouser",
             "LCSC",
+            "Farnell",
             // Each of Arrow's inventory sources (#62).
             "Arrow (EUROPE)",
             "Arrow (ACNA)",
@@ -80,6 +81,7 @@ test("protects supplier credentials with a password", async () => {
                     "tme",
                     "mouser",
                     "lcsc",
+                    "farnell",
                     "arrow-europe",
                     "arrow-acna",
                     "arrow-asia",

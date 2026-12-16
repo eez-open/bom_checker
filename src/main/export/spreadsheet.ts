@@ -20,7 +20,9 @@ const TEMPLATE_WIDTHS: Readonly<Record<string, number>> = {
     DigiKey: 3.214,
     Mouser: 4.549,
     TME: 3.625,
-    LCSC: 2.152
+    LCSC: 2.152,
+    // Like LCSC's: Farnell's order codes have seven digits (#101).
+    Farnell: 2.152
 };
 
 /** Columns centred in the template. */

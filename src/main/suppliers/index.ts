@@ -5,6 +5,7 @@ import {
 } from "../../shared/supplier-config";
 import { arrowPlugin } from "./arrow";
 import { digikey } from "./digikey";
+import { farnell } from "./farnell";
 import { lcsc } from "./lcsc";
 import { mouser } from "./mouser";
 import { tme } from "./tme";
@@ -17,6 +18,7 @@ export const PLUGINS: Record<SupplierId, SupplierPlugin> = {
     mouser,
     tme,
     lcsc,
+    farnell,
     // One per inventory source (#62).
     ...(Object.fromEntries(
         ARROW_SOURCES.map(source => [

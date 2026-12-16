@@ -125,7 +125,7 @@ function recentItems(): MenuItemConstructorOptions[] {
 }
 
 /** Ctrl+1 to Ctrl+4 for DigiKey to LCSC and Ctrl+5 for Best price, as
- *  before Arrow, whose inventory sources come next (#62). */
+ *  before Arrow (#62) and Farnell (#101), which come next. */
 function columnsShortcut(group: ColumnGroup): string | undefined {
     const order: ColumnGroup[] = [
         "digikey",

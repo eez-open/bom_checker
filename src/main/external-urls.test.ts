@@ -10,7 +10,12 @@ describe("isAllowedExternalUrl", () => {
         "https://developers.tme.eu/",
         "https://www.tme.eu/hr/details/abc/",
         "https://www.mouser.co.uk/",
-        "https://www.digikey.com.au/"
+        "https://www.digikey.com.au/",
+        "https://si.farnell.com/w/search?st=2675152",
+        "https://www.newark.com/",
+        "https://sg.element14.com/",
+        "https://www.element14.cn/",
+        "https://partner.element14.com/"
     ])("allows %s", url => expect(isAllowedExternalUrl(url)).toBe(true));
 
     it.each([
@@ -20,6 +25,7 @@ describe("isAllowedExternalUrl", () => {
         "https://digikey.evil.com/",
         "https://evil-digikey.com/",
         "https://tme.eu.example.com/",
+        "https://farnell.com.evil.example/",
         "file:///C:/Windows/system32/calc.exe",
         "javascript:alert(1)",
         "not a url"

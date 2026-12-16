@@ -1,6 +1,6 @@
 # EEZ BOM checker – user guide
 
-EEZ BOM checker takes a bill of materials (BOM) and checks every part at DigiKey, Mouser, TME and LCSC: is it in stock, what does it cost for the quantity you need, is it still active, and which supplier is cheapest for the whole order quantity. You can then export the result to Excel, LibreOffice or CSV.
+EEZ BOM checker takes a bill of materials (BOM) and checks every part at DigiKey, Mouser, TME, LCSC, Farnell and Arrow: is it in stock, what does it cost for the quantity you need, is it still active, and which supplier is cheapest for the whole order quantity. You can then export the result to Excel, LibreOffice or CSV.
 
 ## Contents
 
@@ -28,7 +28,7 @@ EEZ BOM checker takes a bill of materials (BOM) and checks every part at DigiKey
 
 ## Setting up supplier access
 
-The app reads supplier data through each supplier's API (DigiKey, Mouser, TME, LCSC and Arrow), with your own API credentials. Your credentials are stored encrypted on your computer, protected by a password you choose.
+The app reads supplier data through each supplier's API (DigiKey, Mouser, TME, LCSC, Farnell and Arrow), with your own API credentials. Your credentials are stored encrypted on your computer, protected by a password you choose.
 
 1. Open **Settings** (toolbar, or Ctrl+,) and go to **Suppliers**.
 2. The first time, choose a password (at least 8 characters). You need it to change supplier settings, and once per session to collect data. **It can't be recovered**: if you forget it, *Forgot the password?* deletes the stored credentials so you can start over.
@@ -99,6 +99,16 @@ ProxyPass "/lcsc/rest/api/agent/product/" "https://api.lcsc.com/rest/api/agent/p
 
 Then enter the relay's address, e.g. `https://example.com/lcsc`, under **API address** in LCSC's settings. All requests go there, whichever **API environment** is chosen; for the sandbox, add a second `ProxyPass` from `/lcsc-sandbox/rest/api/agent/product/` to `https://sandbox-api.lcsc.com/rest/api/agent/product/` and enter `https://example.com/lcsc-sandbox` while testing. Nobody can use the relay without your key and secret: every request is signed, and the secret itself is never sent.
 
+### Farnell
+
+Farnell, Newark and element14 are one company with one API, element14's Product Search API. The **Farnell** column takes Farnell order codes (2675152), Newark order codes (94AC1234) or manufacturer part numbers; a CSV column or KiCad field named *Farnell*, *Newark* or *element14* goes into it.
+
+1. Register at [partner.element14.com](https://partner.element14.com/) and create an application for the Product Search API. Its key is the **API key**.
+2. Choose the **Store** of your country, click **Save Farnell settings**, then **Test connection**. Each store has its own prices, stock and currency, e.g. United Kingdom in GBP and the United States (Newark) in USD; the API's answers don't name the currency, so the app takes the store's. Croatia has no store; Slovenia's (the default) sells in EUR.
+3. For your account's contract prices, also enter the **Customer ID** and **Secret key** your Farnell account manager gives you. The app then signs each request with the secret key, which itself is never sent, and the prices count as your own; without them, they are the store's list prices. Signed requests are refused when this computer's clock is more than 10 minutes off.
+
+element14 allows 2 requests per second and 1,000 per day by default, one part per request. An order code that isn't found is also searched as a manufacturer part number, which costs a second request. When a manufacturer part number search finds products but none with that number as written, the *Availability* column lists them to choose from. Status is *Active*, *New*, *Last time buy / EOL* (no longer stocked, or to be discontinued), *Obsolete* (no longer manufactured) or *Special order*.
+
 ### Arrow
 
 Arrow's Pricing & Availability API needs a login and an API key from Arrow.
@@ -122,7 +132,7 @@ The app starts on a start page: **Open BOM…**, or drop a file on the window (a
 
 ### By hand
 
-**New**, then **Add row**: the Reference cell starts editing. Type, then press Tab to move to the next cell and Enter to finish. **Columns…** adds part-number columns for DigiKey, Mouser, TME and LCSC, and your own text or number columns. Select rows with their checkboxes to delete them.
+**New**, then **Add row**: the Reference cell starts editing. Type, then press Tab to move to the next cell and Enter to finish. **Columns…** adds part-number columns for the suppliers with an API, and your own text or number columns. Select rows with their checkboxes to delete them.
 
 **References:** a row's Reference lists its parts, separated by commas, e.g. *C1, C2, C3*. Each part can be in one row only: a reference that another row already has can't be entered. The cell turns red, the status bar says which row has it, and Enter does nothing until it's changed (Escape gives up the edit). Rows that have one anyway, e.g. from an imported file, are red too; hover for the other row. Qty should be the number of references: when it isn't, Reference and Qty are amber, e.g. *KK1, KK2, KK3* with Qty 2. Decimal quantities (amounts, such as metres of tape) aren't compared.
 
@@ -146,7 +156,7 @@ Importing again (for example after changing the schematic) keeps the supplier da
 
 ### Suppliers without an API
 
-Some parts don't come from DigiKey, Mouser, TME or LCSC: a TFT display from a specialist shop, a metal enclosure, cardboard shipping boxes. In **Columns…**, under *Suppliers without an API*, add such a supplier by name. It gets a column group in the table where you type, for each row:
+Some parts don't come from a supplier with an API: a TFT display from a specialist shop, a metal enclosure, cardboard shipping boxes. In **Columns…**, under *Suppliers without an API*, add such a supplier by name. It gets a column group in the table where you type, for each row:
 
 - **part number** (optional, for your reference);
 - **Unit price** in the currency of Settings → General (EUR at first), with up to three lower prices for larger quantities (see below);
@@ -200,7 +210,7 @@ Each supplier has a group of columns. Click the arrow in the group header to sho
 
 **Searching and filtering:** above the table, **Search** (Ctrl+F, or Edit → Find…) shows only the rows that contain the text in any column, e.g. a reference, a value or a part number; Escape clears it. In a BOM list, the search stays when another BOM is shown. Once supplier data has been collected, **Rows** shows only the rows where one supplier has the best price (also for only part of the quantity), *Best price: Partial* for the parts no supplier has enough of, or *Best price: None* for the parts without a best price. While a filter is on, the Total row adds up the shown rows, and **Show all** turns the filters off. The Row column keeps each row's number in the BOM.
 
-To hide all columns of a supplier, or the Best price columns, uncheck them under **Columns** at the right of the bar above the table. Suppliers with an API and Best price are also in the **View** menu: Ctrl+1 to Ctrl+4 for DigiKey, Mouser, TME and LCSC, Ctrl+5 for Best price, and Ctrl+6 to Ctrl+9 for Arrow's inventory sources. Hiding only changes the view: the data stays, still counts for the best price, and can still be exported. The status bar lists hidden groups, with **Show all** to bring them back. The app remembers hidden groups for next time.
+To hide all columns of a supplier, or the Best price columns, uncheck them under **Columns** at the right of the bar above the table. Suppliers with an API and Best price are also in the **View** menu: Ctrl+1 to Ctrl+4 for DigiKey, Mouser, TME and LCSC, Ctrl+5 for Best price, Ctrl+6 for Farnell, and Ctrl+7 to Ctrl+9 for Arrow's inventory sources. Hiding only changes the view: the data stays, still counts for the best price, and can still be exported. The status bar lists hidden groups, with **Show all** to bring them back. The app remembers hidden groups for next time.
 
 **Tabs:** to see one supplier at a time, tick **Tabs** at the right of the bar (or **View → Suppliers as Tabs**). Each supplier, and Best price, then has a tab above the table; the tab shows its columns with the BOM's own columns, and your own columns stay at the right. The same shortcuts choose the tab. The app remembers the layout and the tab.
 
@@ -235,7 +245,7 @@ The **Total** row at the top adds up each *Total price* column, for every suppli
 
 **Several items match:** for example, a DigiKey part comes as cut tape and as a reel. Pick one in the list that the supplier's *Availability* column shows instead of a status; each entry has the item's part number, packaging, stock, MOQ and first price. For a side-by-side comparison, choose *Compare the items…* or click the **?** badge. The chosen item's part number replaces the old one in every row that used it, its data is shown at once, and Ctrl+Z undoes the choice.
 
-Prices are compared in EUR, or in the currency chosen in **Settings → General → Currency**: any of the 26 that DigiKey offers, e.g. GBP or USD. Prices aren't converted, so set each supplier that has a **Currency** setting to the same one; Mouser answers in the currency of its account. If a supplier returns another currency, a yellow bar says so; those prices aren't included in totals and the best price. The prices typed for suppliers without an API count as being in the chosen currency.
+Prices are compared in EUR, or in the currency chosen in **Settings → General → Currency**: any of the 26 that DigiKey offers, e.g. GBP or USD. Prices aren't converted, so set each supplier that has a **Currency** setting to the same one; Mouser answers in the currency of its account, Farnell in that of its store. If a supplier returns another currency, a yellow bar says so; those prices aren't included in totals and the best price. The prices typed for suppliers without an API count as being in the chosen currency.
 
 **Numbers** look as in the system's regional settings, e.g. *1.234,56* where decimals follow a comma. **Settings → General → Numbers** can choose a decimal point (*1,234.56*) or a decimal comma (*1.234,56*) instead. When typing a number in a cell, either "." or "," works before the decimals.
 
@@ -284,7 +294,7 @@ What's written:
 
 - **Only rows that match exactly.** A row is used only when its references are exactly those of a row of KiCad's BOM for the same design variant, e.g. *C1,C2,C3* in both. Rows whose references differ, because a part was added, removed or regrouped in KiCad, or a reference was edited in the table, are listed as *left out*, with the reason. Import the project again to bring the BOM up to date.
 - **Values** go to the symbols' Value field, when **Value** is ticked in the dialog. It isn't at first, because a Value also goes to the PCB (its silkscreen and fabrication layers) once the PCB is updated from the schematic; the app remembers your choice. An empty Value in the BOM leaves KiCad's.
-- **Supplier part numbers** go to the KiCad field of the same name (*DigiKey*, *Mouser*, *TME*, *LCSC*). A field that doesn't exist yet is added as a hidden field. Custom columns go to the KiCad field of the same name, if there is one.
+- **Supplier part numbers** go to the KiCad field of the same name (*DigiKey*, *Mouser*, *TME*, *LCSC*, *Farnell*). A field that doesn't exist yet is added as a hidden field. Custom columns go to the KiCad field of the same name, if there is one.
 - **Every symbol of a row** gets the value, including all units of multi-unit parts.
 - **Design variants:** for a BOM imported from a variant other than Default, values the variant overrides in KiCad are changed in that variant. Other values are changed in the symbols themselves, so the other variants get them too; the dialog warns about that.
 - **Only the values change.** The rest of the schematic files stays exactly as KiCad wrote it.
@@ -346,5 +356,6 @@ The history BOM isn't changed by Unify, but gets the new part numbers. BOMs impo
 - **Wrong or missing data from a supplier:** turn on *Settings → General → Write supplier API responses to the log file*, collect again, and send the log file to whoever maintains the app. Responses can include your account's prices.
 - **"Mouser rejected the API key":** you entered the Order API key; use the Search API key.
 - **DigiKey "refused access (HTTP 403)":** check that the app is a production app subscribed to Product Information v4. After too many requests in a short time, DigiKey blocks access for 10 minutes.
+- **Farnell "refused the API key":** check the key of your application on partner.element14.com. *The key isn't active* means element14 hasn't activated it yet, or has deactivated it.
 - **"The daily request limit is reached":** daily counts reset at midnight UTC (DigiKey tells the app its own reset time). Continue the next day with *Continue where it stopped*.
 - **A part is "not found" although the supplier sells it:** check the part number in the supplier's shop; hover over the cell to see when it was checked.

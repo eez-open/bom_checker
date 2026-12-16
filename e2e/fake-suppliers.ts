@@ -15,7 +15,45 @@ export const FAKE_CREDENTIALS = {
     mouser: { apiKey: "mouser-key" },
     tme: { token: "tme-token", appSecret: "tme-secret" },
     lcsc: { apiKey: "lcsc-key", apiSecret: "lcsc-secret" },
-    arrow: { login: "arrow-login", apiKey: "arrow-key" }
+    arrow: { login: "arrow-login", apiKey: "arrow-key" },
+    farnell: { apiKey: "farnell-key" }
+};
+
+/** Farnell's products by order code (#101), as its Product Search API
+ *  returns them with responseGroup=large. */
+const FARNELL_PRODUCTS: Record<string, Record<string, unknown>> = {
+    "2675152": {
+        sku: "2675152",
+        displayName: "Small Signal Diode, Dual Series, 100 V, 215 mA, SOT-23",
+        productStatus: "STOCKED",
+        rohsStatusCode: "YES",
+        packageName: "Cut Tape",
+        brandName: "MULTICOMP PRO",
+        translatedManufacturerPartNumber: "BAV99",
+        translatedMinimumOrderQuality: 5,
+        orderMultiples: 5,
+        inv: 12040,
+        prices: [
+            { from: 5, to: 99, cost: 0.0429 },
+            { from: 100, to: 499, cost: 0.0249 }
+        ],
+        releaseStatusCode: 4,
+        isSpecialOrder: false
+    },
+    "1081177": {
+        sku: "1081177",
+        displayName: "Small Signal Diode, Single, 100 V, 200 mA, DO-35",
+        productStatus: "NO_LONGER_STOCKED",
+        rohsStatusCode: "YES",
+        brandName: "MULTICOMP",
+        translatedManufacturerPartNumber: "1N4148",
+        translatedMinimumOrderQuality: 10,
+        orderMultiples: 10,
+        inv: 300,
+        prices: [{ from: 10, to: 99, cost: 0.021 }],
+        releaseStatusCode: 6,
+        isSpecialOrder: false
+    }
 };
 
 /** Arrow's parts by part number (#62): BAV99 in Europe's stock in EUR,
@@ -471,6 +509,40 @@ export async function startFakeSuppliers() {
                     }
                 });
             }
+            if (supplier === "farnell" && path === "/catalog/products") {
+                if (
+                    url.searchParams.get("callInfo.apiKey") !==
+                    FAKE_CREDENTIALS.farnell.apiKey
+                ) {
+                    response.writeHead(403, {
+                        "Content-Type": "text/xml",
+                        "X-Mashery-Error-Code": "ERR_403_DEVELOPER_INACTIVE"
+                    });
+                    return response.end("<h1>Developer Inactive</h1>");
+                }
+                const [kind, term] = (url.searchParams.get("term") ?? "").split(
+                    ":"
+                );
+                const store = url.searchParams.get("storeInfo.id");
+                const products = Object.values(FARNELL_PRODUCTS)
+                    .filter(product =>
+                        kind === "id"
+                            ? product.sku === term
+                            : product.translatedManufacturerPartNumber === term
+                    )
+                    .map(product => ({
+                        ...product,
+                        productURL: `https://${store}/dp/${String(product.sku)}`
+                    }));
+                return send(response, 200, {
+                    [kind === "id"
+                        ? "premierFarnellPartNumberReturn"
+                        : "manufacturerPartNumberSearchReturn"]: {
+                        numberOfResults: products.length,
+                        products
+                    }
+                });
+            }
             if (supplier === "lcsc" && path.startsWith("/rest/api/agent/")) {
                 if (!lcscSignatureOk(request, url)) {
                     return send(response, 200, {
@@ -518,7 +590,8 @@ export async function startFakeSuppliers() {
             mouser: `${base}/mouser`,
             tme: `${base}/tme`,
             lcsc: `${base}/lcsc`,
-            arrow: `${base}/arrow`
+            arrow: `${base}/arrow`,
+            farnell: `${base}/farnell`
         },
         close: () => new Promise<void>(resolve => server.close(() => resolve()))
     };

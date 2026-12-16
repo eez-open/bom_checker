@@ -6,7 +6,7 @@
  
  ![price_breaks](images/cheaper_price_breaks.png)
 
-A desktop app for Linux and Windows that checks a Bill of Materials (BOM) against [Arrow](https://arrow.com/), [DigiKey](https://www.digikey.com/), [LCSC](https://www.lcsc.com/), [Mouser](http://mouser.com/), and [TME](https://www.tme.com/), while ensuring that the handling of the collected data complies with the suppliers' Terms of Service (TOS). It reports stock, prices, minimum order quantities (MOQ), lifecycle status and RoHS status, and picks the best-priced supplier for each part. The app was created to help maintain BOMs of multiple modules of a [BB3+](https://github.com/eez-open/eez-bb3plus) project.
+A desktop app for Linux and Windows that checks a Bill of Materials (BOM) against [Arrow](https://arrow.com/), [DigiKey](https://www.digikey.com/), [Farnell](https://www.farnell.com/) (also Newark and element14), [LCSC](https://www.lcsc.com/), [Mouser](http://mouser.com/), and [TME](https://www.tme.com/), while ensuring that the handling of the collected data complies with the suppliers' Terms of Service (TOS). It reports stock, prices, minimum order quantities (MOQ), lifecycle status and RoHS status, and picks the best-priced supplier for each part. The app was created to help maintain BOMs of multiple modules of a [BB3+](https://github.com/eez-open/eez-bb3plus) project.
 
 ## Features
 * .csv import and direct import of a BOM from a [KiCad](https://www.kicad.org/) 10.x project

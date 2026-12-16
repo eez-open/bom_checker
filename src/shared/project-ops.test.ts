@@ -134,17 +134,16 @@ describe("supplier columns", () => {
 
 describe("custom columns", () => {
     it("rejects empty, built-in, reserved and duplicate names", () => {
-        const { project } = addCustomColumn(createProject(), "Farnell", "text");
+        const { project } = addCustomColumn(createProject(), "Conrad", "text");
         expect(validateColumnName(project, " ")).toMatch(/Enter/);
         expect(validateColumnName(project, "qty")).toMatch(/built-in/);
         expect(validateColumnName(project, "Mouser")).toMatch(/built-in/);
+        expect(validateColumnName(project, "farnell")).toMatch(/built-in/);
         expect(validateColumnName(project, "Mouser_Stock Qty")).toMatch(
             /reserved/
         );
         expect(validateColumnName(project, "best_price")).toMatch(/reserved/);
-        expect(validateColumnName(project, "farnell")).toMatch(
-            /already exists/
-        );
+        expect(validateColumnName(project, "conrad")).toMatch(/already exists/);
         expect(validateColumnName(project, "Notes")).toBeNull();
     });
 
@@ -159,8 +158,8 @@ describe("custom columns", () => {
     });
 
     it("makes imported names unique", () => {
-        const { project } = addCustomColumn(createProject(), "Farnell", "text");
-        expect(uniqueColumnName(project, "Farnell")).toBe("Farnell (2)");
+        const { project } = addCustomColumn(createProject(), "Conrad", "text");
+        expect(uniqueColumnName(project, "Conrad")).toBe("Conrad (2)");
         expect(uniqueColumnName(project, "Value")).toBe("Value (2)");
         expect(uniqueColumnName(project, "")).toBe("Column");
     });

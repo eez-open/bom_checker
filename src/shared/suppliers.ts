@@ -59,6 +59,13 @@ export const SUPPLIERS: Record<SupplierId, SupplierInfo> = {
         headerPattern: /^lcsc\b/i,
         account: "lcsc"
     },
+    farnell: {
+        id: "farnell",
+        name: "Farnell",
+        // Farnell, Newark and element14 share order codes and the API.
+        headerPattern: /^(farnell|newark|element-?14)\b/i,
+        account: "farnell"
+    },
     ...(Object.fromEntries(ARROW_SOURCES.map(arrowSupplier)) as Record<
         (typeof ARROW_SOURCES)[number]["supplier"],
         SupplierInfo
@@ -71,6 +78,7 @@ export const ACCOUNT_NAMES: Record<AccountId, string> = {
     mouser: "Mouser",
     tme: "TME",
     lcsc: "LCSC",
+    farnell: "Farnell",
     arrow: "Arrow"
 };
 
