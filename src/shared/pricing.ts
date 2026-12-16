@@ -14,6 +14,7 @@ import {
     type SupplierId,
     type SupplierOffer
 } from "./model";
+import { alternativesPolicy, samePart } from "./alternatives";
 import { baseCurrency } from "./currency";
 import { hasAlternatives, isPartNumberDefined } from "./part-number";
 
@@ -216,6 +217,63 @@ function lineFor(
     };
 }
 
+/**
+ * The line of an approved alternative (#97) at a supplier, from what was
+ * collected for its manufacturer part number. When the supplier has
+ * several items, the best for the order quantity (`choose`) of those that
+ * are the part, e.g. cut tape and a reel. Null when nothing was found.
+ */
+export function alternativeLine(
+    row: BomRow,
+    alternative: string,
+    supplier: SupplierId,
+    collected: CollectedData,
+    buildQuantity: number
+): SupplierLine | null {
+    const result = collected.results[supplier]?.[partNumberKey(alternative)];
+    const quantity = row.qty * buildQuantity;
+    const buyToBreak = row.buyToBreak === true;
+    if (result?.status === "found") {
+        return lineFor(result, quantity, buyToBreak);
+    }
+    if (result?.status !== "ambiguous") {
+        return null;
+    }
+    const options = result.candidates
+        .filter(offer => samePart(offer.manufacturerPartNumber, alternative))
+        .map((offer): Option => ({
+            supplier,
+            alternative,
+            line: lineFor(
+                { ...result, status: "found", offer, matchedBy: "mpn" },
+                quantity,
+                buyToBreak
+            )
+        }));
+    return choose(options, () => 0)?.line ?? null;
+}
+
+/** The lines of a row's approved alternatives (#97) at its suppliers. */
+function alternativeOptions(
+    row: BomRow,
+    collected: CollectedData,
+    suppliers: readonly SupplierId[],
+    buildQuantity: number
+): Option[] {
+    return (row.alternatives ?? []).flatMap(alternative =>
+        suppliers.flatMap(supplier => {
+            const line = alternativeLine(
+                row,
+                alternative,
+                supplier,
+                collected,
+                buildQuantity
+            );
+            return line ? [{ supplier, line, alternative }] : [];
+        })
+    );
+}
+
 /** A supplier without an API's price breaks (#51): the unit price from 1,
  *  then the lower prices for larger quantities. */
 export function manualPriceBreaks(
@@ -315,6 +373,9 @@ function inStockLine(line: SupplierLine): SupplierLine | null {
 export interface BestChoice {
     /** A `SupplierId`, or the id of a supplier without an API. */
     supplier: string;
+    /** The approved alternative (#97) bought instead of the row's own
+     *  part; null for the part itself. */
+    alternative: string | null;
     line: SupplierLine & {
         offer: SupplierOffer;
         orderQty: number;
@@ -327,6 +388,13 @@ export interface BestChoice {
      *  one), costs less than `line` (#86); the row isn't ordered up to
      *  price breaks. Totals are in the base currency. */
     cheaper: (CheaperBreak & { supplier: string }) | null;
+}
+
+/** A supplier's line for the row's own part or an alternative (#97). */
+interface Option {
+    supplier: string;
+    alternative: string | null;
+    line: SupplierLine;
 }
 
 /**
@@ -344,6 +412,10 @@ export interface BestChoice {
  * supplier's line at the quantity that costs the least there, so the same
  * comparison finds the cheapest. For other rows, `cheaper` is the least
  * that any supplier's price break costs, if that's less than the best.
+ *
+ * A row's approved alternatives (#97) are compared too when no supplier
+ * has the row's own part in full, or, with the policy "cheaper", always;
+ * on equal terms the row's own part wins, then the first alternative.
  */
 export function bestSupplier(
     row: BomRow,
@@ -353,43 +425,18 @@ export function bestSupplier(
     buildQuantity: number,
     manual: readonly ManualSupplier[] = []
 ): BestChoice | null {
-    const candidates: BestChoice[] = [];
-    const partial: BestChoice[] = [];
-    const usable = (line: SupplierLine | null): line is BestChoice["line"] =>
-        Boolean(line?.offer && line.orderQty && line.total !== null);
-    const consider = (supplier: string, line: SupplierLine | null) => {
-        if (!line) {
-            return;
-        }
-        if (line.availability?.kind === "in-stock") {
-            if (usable(line)) {
-                candidates.push({
-                    supplier,
-                    line,
-                    partial: false,
-                    cheaper: null
-                });
-            }
-            return;
-        }
-        const inStock = inStockLine(line);
-        if (usable(inStock)) {
-            partial.push({
-                supplier,
-                line: inStock,
-                partial: true,
-                cheaper: null
-            });
-        }
-    };
+    const options: Option[] = [];
     for (const supplier of suppliers) {
-        consider(
-            supplier,
-            supplierLine(row, supplier, collected, buildQuantity)
-        );
+        const line = supplierLine(row, supplier, collected, buildQuantity);
+        if (line) {
+            options.push({ supplier, line, alternative: null });
+        }
     }
     for (const supplier of manual) {
-        consider(supplier.id, manualLine(row, supplier, buildQuantity));
+        const line = manualLine(row, supplier, buildQuantity);
+        if (line) {
+            options.push({ supplier: supplier.id, line, alternative: null });
+        }
     }
     const rank = (supplier: string) => {
         const index = preference.indexOf(supplier as SupplierId);
@@ -397,16 +444,75 @@ export function bestSupplier(
             ? index
             : preference.length + manual.findIndex(m => m.id === supplier);
     };
-    candidates.sort(
-        (a, b) =>
-            a.line.total - b.line.total || rank(a.supplier) - rank(b.supplier)
+    const own = choose(options, rank);
+    if (
+        !row.alternatives ||
+        (own && !own.partial && alternativesPolicy() === "unavailable")
+    ) {
+        return own;
+    }
+    const order = (alternative: string | null) =>
+        alternative === null ? 0 : 1 + row.alternatives!.indexOf(alternative);
+    return choose(
+        [
+            ...options,
+            ...alternativeOptions(row, collected, suppliers, buildQuantity)
+        ],
+        rank,
+        order
     );
+}
+
+/**
+ * The best of `options` (see `bestSupplier`): in full and cheapest, else
+ * the most in stock. Ties go to the lower `order` (the row's own part
+ * before its alternatives), then the lower `rank` (preferred suppliers).
+ */
+function choose(
+    options: readonly Option[],
+    rank: (supplier: string) => number,
+    order: (alternative: string | null) => number = () => 0
+): BestChoice | null {
+    const candidates: BestChoice[] = [];
+    const partial: BestChoice[] = [];
+    const usable = (line: SupplierLine | null): line is BestChoice["line"] =>
+        Boolean(line?.offer && line.orderQty && line.total !== null);
+    for (const { supplier, alternative, line } of options) {
+        if (line.availability?.kind === "in-stock") {
+            if (usable(line)) {
+                candidates.push({
+                    supplier,
+                    alternative,
+                    line,
+                    partial: false,
+                    cheaper: null
+                });
+            }
+            continue;
+        }
+        const inStock = inStockLine(line);
+        if (usable(inStock)) {
+            partial.push({
+                supplier,
+                alternative,
+                line: inStock,
+                partial: true,
+                cheaper: null
+            });
+        }
+    }
+    const tie = (a: BestChoice, b: BestChoice) =>
+        order(a.alternative) - order(b.alternative) ||
+        rank(a.supplier) - rank(b.supplier);
+    candidates.sort((a, b) => a.line.total - b.line.total || tie(a, b));
     const best = candidates[0];
     if (best) {
-        // In the order above, so equal totals go to the same supplier.
+        // In the order above, so equal totals go to the same supplier. Only
+        // of the same part: another one isn't what was asked about.
         let cheaper: BestChoice["cheaper"] = null;
-        for (const { supplier, line } of candidates) {
+        for (const { supplier, alternative, line } of candidates) {
             if (
+                alternative === best.alternative &&
                 line.cheaper &&
                 line.cheaper.total <
                     (cheaper?.total ?? best.line.total - MIN_SAVING)
@@ -420,7 +526,7 @@ export function bestSupplier(
         (a, b) =>
             b.line.orderQty - a.line.orderQty ||
             a.line.total - b.line.total ||
-            rank(a.supplier) - rank(b.supplier)
+            tie(a, b)
     );
     return partial[0] ?? null;
 }
@@ -446,7 +552,13 @@ export function anyInStock(row: BomRow, project: Project): boolean {
         ) ||
         project.manualSuppliers.some(s =>
             inStock(manualLine(row, s, project.buildQuantity))
-        )
+        ) ||
+        alternativeOptions(
+            row,
+            project.collected,
+            project.suppliers,
+            project.buildQuantity
+        ).some(option => inStock(option.line))
     );
 }
 
@@ -503,7 +615,8 @@ export function bomTotals(
     return totals;
 }
 
-/** Whether any supplier has data for the row: collected, or typed in. */
+/** Whether any supplier has data for the row: collected, also for its
+ *  approved alternatives (#97), or typed in. */
 export function hasSupplierData(row: BomRow, project: Project): boolean {
     return (
         project.suppliers.some(s =>
@@ -511,7 +624,13 @@ export function hasSupplierData(row: BomRow, project: Project): boolean {
         ) ||
         project.manualSuppliers.some(s =>
             manualLine(row, s, project.buildQuantity)
-        )
+        ) ||
+        alternativeOptions(
+            row,
+            project.collected,
+            project.suppliers,
+            project.buildQuantity
+        ).length > 0
     );
 }
 
@@ -543,23 +662,37 @@ export function supplierTotal(
     return sum;
 }
 
-/** Suppliers whose collected prices (for this BOM) aren't in the base
- *  currency, with those currencies; "" when the supplier didn't name it. */
+/** Suppliers whose collected prices (for this BOM, approved alternatives
+ *  too) aren't in the base currency, with those currencies; "" when the
+ *  supplier didn't name it. */
 export function foreignCurrencies(
     project: Project
 ): Partial<Record<SupplierId, string[]>> {
     const found: Partial<Record<SupplierId, Set<string>>> = {};
+    const note = (supplier: SupplierId, line: SupplierLine | null) => {
+        if (line?.offer && !line.inBaseCurrency) {
+            (found[supplier] ??= new Set()).add(line.offer.currency);
+        }
+    };
     for (const row of project.rows) {
         for (const supplier of project.suppliers) {
-            const line = supplierLine(
-                row,
+            note(
                 supplier,
-                project.collected,
-                project.buildQuantity
+                supplierLine(
+                    row,
+                    supplier,
+                    project.collected,
+                    project.buildQuantity
+                )
             );
-            if (line?.offer && !line.inBaseCurrency) {
-                (found[supplier] ??= new Set()).add(line.offer.currency);
-            }
+        }
+        for (const option of alternativeOptions(
+            row,
+            project.collected,
+            project.suppliers,
+            project.buildQuantity
+        )) {
+            note(option.supplier as SupplierId, option.line);
         }
     }
     return Object.fromEntries(

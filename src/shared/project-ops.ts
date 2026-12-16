@@ -18,6 +18,12 @@ import {
     type ManualSupplier,
     type SupplierId
 } from "./model";
+import {
+    ALTERNATIVES_HEADER,
+    alternativeFieldNumber,
+    formatAlternatives,
+    parseAlternatives
+} from "./alternatives";
 import { validPriceBreaks } from "./manual-prices";
 import { parseDecimal } from "./numbers";
 import { ALL_SUPPLIERS, sortSuppliers } from "./suppliers";
@@ -142,6 +148,27 @@ function updateRow(
                 manual[key.supplier] = next;
             }
             return { ...row, manual };
+        }
+        case "alternatives": {
+            if (!project.alternativesColumn) {
+                return row;
+            }
+            const alternatives = Array.isArray(raw)
+                ? parseAlternatives(raw.map(toText).join(","))
+                : parseAlternatives(toText(raw));
+            if (
+                formatAlternatives(alternatives) ===
+                formatAlternatives(row.alternatives)
+            ) {
+                return row;
+            }
+            const next = { ...row };
+            if (alternatives.length > 0) {
+                next.alternatives = alternatives;
+            } else {
+                delete next.alternatives;
+            }
+            return next;
         }
     }
 }
@@ -317,6 +344,38 @@ export function supplierHasValues(
     return project.rows.some(row => supplier in row.partNumbers);
 }
 
+// --- Approved alternatives (#97) --------------------------------------------
+
+export function addAlternativesColumn(project: Project): Project {
+    return project.alternativesColumn
+        ? project
+        : { ...project, alternativesColumn: true };
+}
+
+/** Removes the column with the rows' alternatives. */
+export function removeAlternativesColumn(project: Project): Project {
+    if (!project.alternativesColumn) {
+        return project;
+    }
+    const next: Project = {
+        ...project,
+        rows: project.rows.map(row => {
+            if (!row.alternatives) {
+                return row;
+            }
+            const without = { ...row };
+            delete without.alternatives;
+            return without;
+        })
+    };
+    delete next.alternativesColumn;
+    return next;
+}
+
+export function alternativesHaveValues(project: Project): boolean {
+    return project.rows.some(row => row.alternatives);
+}
+
 // --- Custom columns ----------------------------------------------------------
 
 /**
@@ -336,10 +395,15 @@ export function validateColumnName(
     const lower = trimmed.toLowerCase();
     const reserved = [
         ...BASE_COLUMNS.map(column => column.header),
-        ...ALL_SUPPLIERS.map(supplier => supplier.name)
+        ...ALL_SUPPLIERS.map(supplier => supplier.name),
+        ALTERNATIVES_HEADER
     ];
     if (reserved.some(other => other.toLowerCase() === lower)) {
         return `"${trimmed}" is a built-in column.`;
+    }
+    // KiCad's fields of alternatives (#97).
+    if (alternativeFieldNumber(trimmed) !== null) {
+        return `"${trimmed}" is for approved alternatives: use the ${ALTERNATIVES_HEADER} column.`;
     }
     const manual = project.manualSuppliers.filter(s => s.id !== exceptId);
     const prefix = [

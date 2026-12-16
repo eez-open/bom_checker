@@ -1,3 +1,8 @@
+import {
+    ALTERNATIVES_HEADER,
+    alternativesPolicy,
+    formatAlternatives
+} from "./alternatives";
 import { baseCurrency } from "./currency";
 // What an export contains ("BOM checker architecture.md", 11): which
 // columns and rows, built from the same calculations as the table. Main
@@ -219,6 +224,16 @@ function columns(
         },
         { header: "Reference", width: 30, value: row => row.reference },
         { header: "Value", width: 18, value: row => row.value },
+        ...(project.alternativesColumn
+            ? [
+                  {
+                      header: ALTERNATIVES_HEADER,
+                      width: 24,
+                      value: (row: BomRow) =>
+                          formatAlternatives(row.alternatives)
+                  }
+              ]
+            : []),
         {
             header: "Qty",
             width: 6,
@@ -412,6 +427,23 @@ function columns(
                         : null;
                 }
             },
+            // What to order where it isn't the Value's part (#97): the
+            // alternative, and the supplier's part number for it.
+            ...(project.alternativesColumn
+                ? [
+                      {
+                          header: "Best_Alternative",
+                          width: 18,
+                          value: (row: BomRow) => best(row)?.alternative ?? null
+                      },
+                      {
+                          header: "Best_Part number",
+                          width: 22,
+                          value: (row: BomRow) =>
+                              best(row)?.line.offer.supplierPartNumber || null
+                      }
+                  ]
+                : []),
             {
                 header: "Best_Order Qty",
                 width: 10,
@@ -587,6 +619,16 @@ export function buildInfoSheet(
             "Preferred suppliers",
             preference.map(s => SUPPLIERS[s].name).join(", ")
         ],
+        ...(project.alternativesColumn
+            ? [
+                  [
+                      "Approved alternatives",
+                      alternativesPolicy() === "cheaper"
+                          ? "Compared with the Value's part; Best_Alternative names the one bought where it costs less or the part isn't in stock."
+                          : "Bought only where no supplier has the Value's part in full; Best_Alternative names the one bought."
+                  ]
+              ]
+            : []),
         []
     );
     for (const supplier of project.suppliers) {

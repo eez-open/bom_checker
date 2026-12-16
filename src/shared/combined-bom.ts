@@ -5,7 +5,8 @@
 // (#53). Its build quantity is the number of devices (#39); the BOMs' own
 // build quantities don't count.
 // Suppliers without an API come along with what was typed for them (#48).
-// A row is ordered up to price breaks (#86) when one of its rows is.
+// A row is ordered up to price breaks (#86) when one of its rows is. Its
+// approved alternatives (#97) are those all of its rows have.
 
 import {
     componentKey,
@@ -13,8 +14,10 @@ import {
     mergeCollected,
     type ListMember
 } from "./bom-list";
+import { samePart } from "./alternatives";
 import { partNumberKey, type BomRow, type Project } from "./model";
 import {
+    addAlternativesColumn,
     addCustomColumn,
     addSupplier,
     createProject,
@@ -103,6 +106,9 @@ export function combineBomsWithSources(
         for (const supplier of bom.suppliers) {
             project = addSupplier(project, supplier);
         }
+        if (bom.alternativesColumn) {
+            project = addAlternativesColumn(project);
+        }
         const combinedIds = new Map<string, string>();
         for (const supplier of bom.manualSuppliers) {
             const key = supplier.name.trim().toLowerCase();
@@ -130,7 +136,14 @@ export function combineBomsWithSources(
             const qty = oneTime ? row.qty : row.qty * perDevice;
             const reference = row.reference.trim();
             let entry = merged.get(key);
-            if (!entry) {
+            const alternatives = row.alternatives ?? [];
+            if (entry) {
+                // Only what every BOM approves for the part.
+                entry.row.alternatives = entry.row.alternatives?.filter(
+                    alternative =>
+                        alternatives.some(other => samePart(other, alternative))
+                );
+            } else {
                 entry = {
                     row: {
                         id: `combined-${merged.size + 1}`,
@@ -139,7 +152,8 @@ export function combineBomsWithSources(
                         qty: 0,
                         footprint: row.footprint,
                         partNumbers: { ...row.partNumbers },
-                        custom: {}
+                        custom: {},
+                        alternatives: [...alternatives]
                     },
                     references: new Map(),
                     sources: new Map()
@@ -164,13 +178,19 @@ export function combineBomsWithSources(
         project: {
             ...project,
             buildQuantity,
-            rows: [...merged.values()].map(({ row, references }) => ({
-                ...row,
-                // Floating-point sums such as 0.1 + 0.2.
-                qty: Number(row.qty.toFixed(9)),
-                reference: referencesText(references),
-                custom: { [column.id]: [...references.keys()].join(", ") }
-            })),
+            rows: [...merged.values()].map(({ row, references }) => {
+                const combined: BomRow = {
+                    ...row,
+                    // Floating-point sums such as 0.1 + 0.2.
+                    qty: Number(row.qty.toFixed(9)),
+                    reference: referencesText(references),
+                    custom: { [column.id]: [...references.keys()].join(", ") }
+                };
+                if (!combined.alternatives?.length) {
+                    delete combined.alternatives;
+                }
+                return combined;
+            }),
             collected: mergeCollected(members.map(member => member.project))
         },
         sources: new Map(

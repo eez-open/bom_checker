@@ -6,13 +6,16 @@ import type {
     ManualSupplier
 } from "../../shared/model";
 import {
+    addAlternativesColumn,
     addCustomColumn,
     addManualSupplier,
     addSupplier,
+    alternativesHaveValues,
     customColumnHasValues,
     deleteCustomColumn,
     deleteManualSupplier,
     manualSupplierHasValues,
+    removeAlternativesColumn,
     removeSupplier,
     renameCustomColumn,
     renameManualSupplier,
@@ -66,6 +69,18 @@ export function ColumnsDialog({ onClose }: { onClose: () => void }) {
                 <p className="muted">
                     Arrow&apos;s inventory sources, e.g. Arrow (EUROPE), are
                     chosen in Settings → Suppliers → Arrow.
+                </p>
+            </section>
+            <section>
+                <h3>Approved alternatives</h3>
+                <AlternativesOption
+                    checked={project.alternativesColumn === true}
+                />
+                <p className="muted">
+                    Manufacturer part numbers that may be bought instead of the
+                    Value&apos;s part, e.g. from KiCad&apos;s fields
+                    Alternative1, Alternative2…. Collect looks them up, and the
+                    best price buys one as chosen in Settings → General.
                 </p>
             </section>
             <section>
@@ -138,6 +153,37 @@ function SupplierOption({
                 onChange={event => void toggle(event.target.checked)}
             />
             {supplier.name}
+        </label>
+    );
+}
+
+function AlternativesOption({ checked }: { checked: boolean }) {
+    const toggle = async (add: boolean) => {
+        const { project, edit } = useDocument.getState();
+        if (add) {
+            edit(addAlternativesColumn);
+            return;
+        }
+        const confirmed =
+            !alternativesHaveValues(project) ||
+            (await window.api.dialog.confirm({
+                message: "Remove the Alternatives column?",
+                detail: "The rows' alternatives are removed too. You can undo this with Ctrl+Z.",
+                confirmLabel: "Remove"
+            }));
+        if (confirmed) {
+            edit(removeAlternativesColumn);
+        }
+    };
+
+    return (
+        <label className="checkbox">
+            <input
+                type="checkbox"
+                checked={checked}
+                onChange={event => void toggle(event.target.checked)}
+            />
+            Alternatives column
         </label>
     );
 }

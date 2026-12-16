@@ -81,7 +81,8 @@ const kicadUpdateSchema = z.object({
                 key: z.string().max(200),
                 label: z.string().max(200),
                 supplier: z.enum(SUPPLIER_IDS).optional(),
-                field: z.string().max(200).optional()
+                field: z.string().max(200).optional(),
+                alternatives: z.literal(true).optional()
             })
         )
         .max(200),

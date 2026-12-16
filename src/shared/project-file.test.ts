@@ -208,6 +208,70 @@ describe("older project files", () => {
         ).toHaveLength(1);
     });
 
+    it("keeps approved alternatives (#97)", () => {
+        const project: Project = {
+            ...addRow(
+                createProject(),
+                createRow({ value: "LM358", alternatives: ["LM358B", "TS358"] })
+            ),
+            alternativesColumn: true
+        };
+        expect(parseProjectFile(serializeProject(project))).toEqual(project);
+        expect(() =>
+            parseProjectFile(
+                serializeProject({
+                    ...project,
+                    rows: [{ ...project.rows[0]!, alternatives: [] }]
+                })
+            )
+        ).toThrow(/damaged/);
+    });
+
+    it("makes a version 9 file's Alternative1, Alternative2… columns alternatives (#97)", () => {
+        const version9 = {
+            ...addRow(
+                addRow(
+                    createProject(),
+                    createRow({
+                        reference: "U1",
+                        value: "LM358",
+                        custom: { a2: "TS358", a1: "LM358B", n: "x" }
+                    })
+                ),
+                createRow({ reference: "U2", value: "NE555", custom: {} })
+            ),
+            customColumns: [
+                { id: "a2", name: "Alternative2", type: "text" },
+                { id: "n", name: "Notes", type: "text" },
+                { id: "a1", name: "Alternative1", type: "text" }
+            ],
+            source: {
+                kind: "kicad",
+                kicadValues: {
+                    U1: {
+                        value: "LM358",
+                        "custom:a1": "LM358B",
+                        "custom:a2": "TS358"
+                    },
+                    U2: { value: "NE555", "custom:a1": "", "custom:a2": "" }
+                }
+            },
+            schemaVersion: 9
+        };
+        const project = parseProjectFile(JSON.stringify(version9));
+        expect(project.alternativesColumn).toBe(true);
+        expect(project.customColumns.map(c => c.name)).toEqual(["Notes"]);
+        expect(project.rows.map(row => row.alternatives)).toEqual([
+            ["LM358B", "TS358"],
+            undefined
+        ]);
+        expect(project.rows[0]?.custom).toEqual({ n: "x" });
+        expect(project.source.kicadValues).toEqual({
+            U1: { value: "LM358", alternatives: "LM358B, TS358" },
+            U2: { value: "NE555", alternatives: "" }
+        });
+    });
+
     it("rejects a build quantity below 1", () => {
         expect(() => parseProjectFile(fileWith({ buildQuantity: 0 }))).toThrow(
             /damaged/

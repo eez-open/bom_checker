@@ -187,13 +187,16 @@ export interface KicadProjectData {
 
 /** A BOM column to write into the KiCad project it was imported from. */
 export interface KicadUpdateColumn {
-    /** "value", "pn:<supplier>" or "custom:<column id>". */
+    /** "value", "pn:<supplier>", "custom:<column id>" or "alternatives". */
     key: string;
     label: string;
     /** For a part-number column: its supplier's field is found by name. */
     supplier?: SupplierId;
     /** For Value and a custom column: the KiCad field of that name. */
     field?: string;
+    /** For the Alternatives column (#97): the fields Alternative1,
+     *  Alternative2…, one per alternative. */
+    alternatives?: true;
 }
 
 export interface KicadUpdateRequest {

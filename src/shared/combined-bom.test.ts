@@ -64,6 +64,46 @@ describe("combined BOM", () => {
         expect(combined.suppliers).toEqual(["digikey"]);
     });
 
+    it("keeps the approved alternatives every merged row has (#97)", () => {
+        const withAlternatives = (
+            project: Project,
+            alternatives: string[][]
+        ): Project => ({
+            ...project,
+            alternativesColumn: true,
+            rows: project.rows.map((row, index) => ({
+                ...row,
+                alternatives: alternatives[index]
+            }))
+        });
+        const psu = withAlternatives(
+            bom([
+                ["R1", "10k", 1, { digikey: "D-1" }],
+                ["R2", "22k", 1, { digikey: "D-2" }]
+            ]),
+            [["ALT-A", "ALT-B"], ["ALT-C"]]
+        );
+        const mcu = withAlternatives(
+            bom([
+                ["R1", "10k", 1, { digikey: "D-1" }],
+                ["R2", "22k", 1, { digikey: "D-2" }]
+            ]),
+            [["alt-b", "ALT-D"], ["ALT-E"]]
+        );
+        const combined = combineBoms(
+            [
+                { path: "psu.eezbom", name: "psu", project: psu, perDevice: 1 },
+                { path: "mcu.eezbom", name: "mcu", project: mcu, perDevice: 1 }
+            ],
+            1
+        );
+        expect(combined.alternativesColumn).toBe(true);
+        expect(combined.rows.map(row => row.alternatives)).toEqual([
+            ["ALT-B"],
+            undefined
+        ]);
+    });
+
     it("orders a row up to price breaks when one of its rows is (#86)", () => {
         const psu = bom([
             ["R1", "10k", 1, { digikey: "D-1" }],

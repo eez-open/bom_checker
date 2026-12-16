@@ -15,6 +15,11 @@ import {
     type ManualOffer,
     type Project
 } from "./model";
+import {
+    alternativeFieldNumber,
+    formatAlternatives,
+    parseAlternatives
+} from "./alternatives";
 
 export const PROJECT_FILE_EXTENSION = "eezbom";
 
@@ -55,7 +60,8 @@ const rowSchema = z.object({
     partNumbers: z.partialRecord(supplierId, z.string()),
     custom: z.record(z.string(), z.union([z.string(), z.number()])),
     manual: z.record(z.string(), manualOfferSchema).optional(),
-    buyToBreak: z.literal(true).optional()
+    buyToBreak: z.literal(true).optional(),
+    alternatives: z.array(z.string().min(1)).min(1).optional()
 });
 
 /**
@@ -269,6 +275,7 @@ const projectSchema: z.ZodType<Project> = z
                 type: z.enum(["text", "number"])
             })
         ),
+        alternativesColumn: z.literal(true).optional(),
         manualSuppliers: z.array(
             z.object({ id: z.string().min(1), name: z.string().min(1) })
         ),
@@ -318,9 +325,91 @@ const MIGRATIONS: Partial<Record<number, Migration>> = {
     // Version 9 adds rows that are ordered up to a price break (#86).
     8: data => data,
     // Version 10 marks BOMs that Unify changed until KiCad has the changes
-    // (#96), and Farnell has an API (#101).
-    9: farnellColumnToSupplier
+    // (#96), adds approved alternatives (#97), and Farnell has an API
+    // (#101).
+    9: data => alternativeColumnsToAlternatives(farnellColumnToSupplier(data))
 };
+
+/**
+ * Before alternatives (#97), KiCad's fields Alternative1, Alternative2…
+ * became columns of the user's own. Their text values become the rows'
+ * alternatives, in the fields' order, and KiCad's values of them one value
+ * for Sync KiCad….
+ */
+function alternativeColumnsToAlternatives(
+    data: Record<string, unknown>
+): Record<string, unknown> {
+    const { customColumns, rows } = data;
+    if (!Array.isArray(customColumns) || !Array.isArray(rows)) {
+        return data;
+    }
+    const columns = customColumns
+        .flatMap((column: unknown) => {
+            const number =
+                isRecord(column) &&
+                column.type === "text" &&
+                typeof column.id === "string" &&
+                typeof column.name === "string"
+                    ? alternativeFieldNumber(column.name)
+                    : null;
+            return number === null ? [] : [{ column, number }];
+        })
+        .sort((a, b) => a.number - b.number)
+        .map(({ column }) => column as Record<string, unknown>);
+    if (columns.length === 0) {
+        return data;
+    }
+    const ids = columns.map(column => column.id as string);
+    const without = (record: Record<string, unknown>, keys: string[]) =>
+        Object.fromEntries(
+            Object.entries(record).filter(([key]) => !keys.includes(key))
+        );
+    const joined = (record: Record<string, unknown>, keys: string[]) =>
+        formatAlternatives(
+            parseAlternatives(
+                keys
+                    .map(key => record[key])
+                    .filter(value => typeof value === "string")
+                    .join(",")
+            )
+        );
+    const source = isRecord(data.source) ? data.source : undefined;
+    const customKeys = ids.map(id => `custom:${id}`);
+    const kicadValues = isRecord(source?.kicadValues)
+        ? Object.fromEntries(
+              Object.entries(source.kicadValues).map(([reference, values]) => [
+                  reference,
+                  isRecord(values)
+                      ? {
+                            ...without(values, customKeys),
+                            alternatives: joined(values, customKeys)
+                        }
+                      : values
+              ])
+          )
+        : undefined;
+    return {
+        ...data,
+        ...(source && kicadValues
+            ? { source: { ...source, kicadValues } }
+            : {}),
+        customColumns: customColumns.filter(
+            column => !columns.includes(column as Record<string, unknown>)
+        ),
+        alternativesColumn: true,
+        rows: rows.map((row: unknown) => {
+            if (!isRecord(row) || !isRecord(row.custom)) {
+                return row;
+            }
+            const alternatives = parseAlternatives(joined(row.custom, ids));
+            return {
+                ...row,
+                custom: without(row.custom, ids),
+                ...(alternatives.length > 0 ? { alternatives } : {})
+            };
+        })
+    };
+}
 
 /**
  * Before Farnell had an API (#101), a column named Farnell, Newark or

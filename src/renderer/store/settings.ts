@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { setAlternativesPolicy } from "../../shared/alternatives";
 import { setBaseCurrency } from "../../shared/currency";
 import { numberLocale, numbersFor, type Numbers } from "../../shared/numbers";
 import { defaultSettings, type AppSettings } from "../../shared/settings";
@@ -14,15 +15,21 @@ export const useAppSettings = create<{
 }));
 
 export function setAppSettings(settings: AppSettings): void {
-    // Before the components that calculate prices render again (#93).
+    // Before the components that calculate prices render again (#93,
+    // #97).
     setBaseCurrency(settings.general.currency);
+    setAlternativesPolicy(settings.general.alternatives);
     useAppSettings.setState({ settings });
 }
 
-/** The currency prices are compared and added up in (#93); components
- *  that calculate or show prices re-render when it changes. */
-export function useBaseCurrency(): string {
-    return useAppSettings(state => state.settings.general.currency);
+/** What the price calculations take from the settings besides the
+ *  supplier order: the base currency (#93) and when to buy approved
+ *  alternatives (#97). Components that show prices depend on it. */
+export function usePricing(): string {
+    return useAppSettings(
+        state =>
+            `${state.settings.general.currency} ${state.settings.general.alternatives}`
+    );
 }
 
 export function loadAppSettings(): void {

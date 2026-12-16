@@ -249,6 +249,72 @@ describe("updating a KiCad project", () => {
         ]);
     });
 
+    it("writes approved alternatives to Alternative1, Alternative2… (#97)", async () => {
+        const ALTERNATIVES = {
+            key: "alternatives",
+            label: "Alternatives",
+            alternatives: true
+        } as const;
+        const update = async (
+            texts: ReadonlyMap<string, string>,
+            alternatives: string
+        ) => {
+            const read = (path: string) =>
+                Promise.resolve(texts.get(path) ?? original.get(path)!);
+            const design = await readKicadDesign(PROJECT, read);
+            const { rows } = await importedRows("Default");
+            const c1 = rows.find(row =>
+                row.reference.split(",").includes("C1")
+            )!;
+            c1.values.alternatives = alternatives;
+            const { plan, edits } = planKicadUpdate(design, {
+                projectPath: PROJECT,
+                variant: "Default",
+                columns: [ALTERNATIVES],
+                rows
+            });
+            const changed = new Map([
+                ...texts,
+                ...applyEdits(edits, new Map([...original, ...texts]))
+            ]);
+            const after = await loadKicadProject(PROJECT, path =>
+                Promise.resolve(changed.get(path) ?? original.get(path)!)
+            );
+            return { plan, changed, table: after.variants[0]!.table };
+        };
+
+        // The project has no such fields yet: they are added.
+        const first = await update(new Map(), "ALT-A; ALT-B");
+        expect(first.plan.columns).toEqual([
+            {
+                key: "alternatives",
+                label: "Alternatives",
+                field: "Alternative1, Alternative2…",
+                newField: true,
+                changes: 1
+            }
+        ]);
+        expect(first.plan.changes).toEqual([
+            {
+                key: "alternatives",
+                references: "C1,C2,C3,C4,C32,C59",
+                field: "Alternative1, Alternative2…",
+                from: "",
+                to: "ALT-A, ALT-B"
+            }
+        ]);
+        expect(cellOf(first.table, "C59", "Alternatives")).toBe("ALT-A, ALT-B");
+        // The Value stays as it was.
+        expect(cellOf(first.table, "C1", "Value")).toBe("1n");
+
+        // Fewer alternatives empty the fields no longer needed.
+        const second = await update(first.changed, "ALT-C");
+        expect(second.plan.changes).toMatchObject([
+            { from: "ALT-A, ALT-B", to: "ALT-C" }
+        ]);
+        expect(cellOf(second.table, "C1", "Alternatives")).toBe("ALT-C");
+    });
+
     it("writes only the chosen columns", async () => {
         const design = await readKicadDesign(PROJECT, readGzipped);
         const { rows } = await importedRows("Default");

@@ -8,6 +8,7 @@
 // changed, and every difference in a BOM without those values (imported by
 // version 0.4 or older), are offered unticked.
 
+import { ALTERNATIVES_HEADER, formatAlternatives } from "./alternatives";
 import { suggestMapping, type CsvTable } from "./csv-import";
 import {
     partNumberKey,
@@ -18,12 +19,21 @@ import {
     type SupplierId
 } from "./model";
 import { normalizeCell } from "./part-number";
-import { addSupplier, createRow, setCell } from "./project-ops";
+import {
+    addAlternativesColumn,
+    addSupplier,
+    createRow,
+    setCell
+} from "./project-ops";
 import { joinReferences, splitReferences } from "./references";
 import { SUPPLIERS } from "./suppliers";
 
-/** A BOM column: "value", "footprint", "pn:<supplier>" or "custom:<id>". */
+/** A BOM column: "value", "footprint", "pn:<supplier>", "custom:<id>" or
+ *  "alternatives" (#97, as the table shows them: "A, B"). */
 export type SyncKey = string;
+
+/** The key of the Alternatives column (#97). */
+const ALTERNATIVES = "alternatives";
 
 /** KiCad's BOM for the variant, by reference. */
 export interface KicadBom {
@@ -38,8 +48,10 @@ export type SyncChange =
     | {
           kind: "column";
           id: string;
-          supplier: SupplierId;
-          /** Parts with a part number in KiCad. */
+          /** The supplier whose part numbers KiCad has; none for the
+           *  Alternatives column (#97). */
+          supplier?: SupplierId;
+          /** Parts with a part number (or alternatives) in KiCad. */
           count: number;
       }
     | {
@@ -91,6 +103,8 @@ export function readKicadBom(project: Project, table: CsvTable): KicadBom {
                     : null;
             case "partNumber":
                 return `pn:${target.supplier}`;
+            case "alternatives":
+                return ALTERNATIVES;
             default: {
                 const column = project.customColumns.find(
                     c => c.name === header
@@ -126,6 +140,9 @@ function columnKey(key: SyncKey): ColumnKey | null {
     if (key === "value" || key === "footprint") {
         return { kind: "base", field: key };
     }
+    if (key === ALTERNATIVES) {
+        return { kind: "alternatives" };
+    }
     const [kind, id] = key.split(":") as [string, string];
     if (kind === "pn") {
         return { kind: "partNumber", supplier: id as SupplierId };
@@ -143,6 +160,8 @@ function hasColumn(project: Project, key: SyncKey): boolean {
             return project.suppliers.includes(column.supplier);
         case "custom":
             return project.customColumns.some(c => c.id === column.id);
+        case "alternatives":
+            return project.alternativesColumn === true;
         default:
             return false;
     }
@@ -157,6 +176,8 @@ function bomValue(row: BomRow, key: SyncKey): string {
             return normalizeCell(row.partNumbers[column.supplier]);
         case "custom":
             return normalizeCell(String(row.custom[column.id] ?? ""));
+        case "alternatives":
+            return formatAlternatives(row.alternatives);
         default:
             return "";
     }
@@ -173,6 +194,8 @@ function label(project: Project, key: SyncKey): string {
             return (
                 project.customColumns.find(c => c.id === column.id)?.name ?? key
             );
+        case "alternatives":
+            return ALTERNATIVES_HEADER;
         default:
             return key;
     }
@@ -214,21 +237,28 @@ export function planSync(project: Project, kicad: KicadBom): SyncPlan {
         }
     };
 
-    // Supplier part numbers KiCad has but the BOM has no column for.
+    // Supplier part numbers, and alternatives (#97), that KiCad has but
+    // the BOM has no column for.
     for (const key of kicad.keys) {
         const column = columnKey(key);
-        if (column?.kind !== "partNumber" || hasColumn(project, key)) {
+        if (
+            (column?.kind !== "partNumber" &&
+                column?.kind !== "alternatives") ||
+            hasColumn(project, key)
+        ) {
             continue;
         }
         const count = [...kicad.parts.values()].filter(v => v[key]).length;
         if (count > 0) {
             add(
-                {
-                    kind: "column",
-                    id: `column:${column.supplier}`,
-                    supplier: column.supplier,
-                    count
-                },
+                column.kind === "partNumber"
+                    ? {
+                          kind: "column",
+                          id: `column:${column.supplier}`,
+                          supplier: column.supplier,
+                          count
+                      }
+                    : { kind: "column", id: `column:${ALTERNATIVES}`, count },
                 true
             );
         }
@@ -341,7 +371,9 @@ export function applySync(
     let next = project;
     for (const change of chosen) {
         if (change.kind === "column") {
-            next = addSupplier(next, change.supplier);
+            next = change.supplier
+                ? addSupplier(next, change.supplier)
+                : addAlternativesColumn(next);
         }
     }
 
@@ -359,7 +391,9 @@ export function applySync(
         } else if (change.kind === "removed") {
             change.references.forEach(r => removed.add(r));
         } else if (change.kind === "column") {
-            const key = `pn:${change.supplier}`;
+            const key = change.supplier
+                ? `pn:${change.supplier}`
+                : ALTERNATIVES;
             for (const reference of bomReferences(next).keys()) {
                 const value = kicad.parts.get(reference)?.[key];
                 if (value) {
@@ -516,7 +550,8 @@ export function planJoins(project: Project, kicad: KicadBom): RowJoin[] {
             normalizeCell(row.footprint),
             ...project.suppliers.map(s =>
                 partNumberKey(row.partNumbers[s] ?? "")
-            )
+            ),
+            partNumberKey(formatAlternatives(row.alternatives))
         ]);
         same.set(key, [...(same.get(key) ?? []), row]);
     }
@@ -631,7 +666,8 @@ export function importedKicadValues(
         "value",
         "footprint",
         ...project.suppliers.map(s => `pn:${s}`),
-        ...project.customColumns.map(c => `custom:${c.id}`)
+        ...project.customColumns.map(c => `custom:${c.id}`),
+        ...(project.alternativesColumn ? [ALTERNATIVES] : [])
     ];
     const values: Record<string, Record<string, string>> = {};
     for (const row of project.rows) {

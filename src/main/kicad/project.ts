@@ -3,6 +3,12 @@
 // tested on a real project without Electron.
 
 import { basename, dirname, join } from "node:path";
+import {
+    ALTERNATIVES_HEADER,
+    alternativeFieldNumber,
+    formatAlternatives,
+    parseAlternatives
+} from "../../shared/alternatives";
 import type { CsvTable } from "../../shared/csv-import";
 import { compareReferences } from "../../shared/references";
 import { ALL_SUPPLIERS } from "../../shared/suppliers";
@@ -370,10 +376,10 @@ function usedFields(parts: readonly Part[]): Set<string> {
 /**
  * Groups parts like KiCad's Symbol Fields Table: by the project's group-by
  * fields (Value and Footprint by default). Parts with different supplier
- * part numbers are never merged, so no part number is lost. A part without
- * a supplier's part number isn't different, though: it joins the parts
- * that have one, as KiCad shows them in one row (#98), when only one set
- * of their part numbers fits it.
+ * part numbers, or approved alternatives (#97), are never merged, so none
+ * is lost. A part without a supplier's part number isn't different,
+ * though: it joins the parts that have one, as KiCad shows them in one row
+ * (#98), when only one set of their part numbers fits it.
  */
 function groupParts(
     parts: readonly Part[],
@@ -382,7 +388,8 @@ function groupParts(
     const supplierFields = [...usedFields(parts)].filter(
         name =>
             !groupFields.includes(name) &&
-            ALL_SUPPLIERS.some(s => s.headerPattern.test(name))
+            (ALL_SUPPLIERS.some(s => s.headerPattern.test(name)) ||
+                alternativeFieldNumber(name) !== null)
     );
 
     // KiCad's rows, each split by the parts' supplier part numbers.
@@ -448,7 +455,8 @@ function joinMissingNumbers(
 }
 
 /** The BOM table: one row per group, with the fields in the project's
- *  order. */
+ *  order. The fields Alternative1, Alternative2… are one column,
+ *  Alternatives (#97), after Footprint. */
 function toTable(
     groups: readonly Part[][],
     fieldOrder: readonly string[]
@@ -458,10 +466,21 @@ function toTable(
         ...fieldOrder.filter(name => allFields.has(name)),
         ...[...allFields].filter(name => !fieldOrder.includes(name)).sort()
     ];
+    const alternativeFields = alternativeFieldsOf(ordered);
     const extraFields = ordered.filter(
-        name => name !== "Value" && name !== "Footprint"
+        name =>
+            name !== "Value" &&
+            name !== "Footprint" &&
+            !alternativeFields.includes(name)
     );
-    const headers = ["Reference", "Value", "Qty", "Footprint", ...extraFields];
+    const headers = [
+        "Reference",
+        "Value",
+        "Qty",
+        "Footprint",
+        ...(alternativeFields.length > 0 ? [ALTERNATIVES_HEADER] : []),
+        ...extraFields
+    ];
     const rows = groups.map(group => {
         const distinct = (name: string) =>
             [
@@ -474,8 +493,26 @@ function toTable(
             distinct("Value"),
             String(group.length),
             distinct("Footprint"),
+            ...(alternativeFields.length > 0
+                ? [
+                      formatAlternatives(
+                          parseAlternatives(
+                              alternativeFields.map(distinct).join(",")
+                          )
+                      )
+                  ]
+                : []),
             ...extraFields.map(distinct)
         ];
     });
     return { headers, rows };
+}
+
+/** The fields of approved alternatives among `names`, by number (#97). */
+export function alternativeFieldsOf(names: Iterable<string>): string[] {
+    return [...names]
+        .filter(name => alternativeFieldNumber(name) !== null)
+        .sort(
+            (a, b) => alternativeFieldNumber(a)! - alternativeFieldNumber(b)!
+        );
 }

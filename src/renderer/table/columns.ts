@@ -1,3 +1,8 @@
+import {
+    ALTERNATIVES_HEADER,
+    alternativesPolicy,
+    formatAlternatives
+} from "../../shared/alternatives";
 import { baseCurrency } from "../../shared/currency";
 import type {
     CellClassParams,
@@ -30,6 +35,7 @@ import { hasAlternatives } from "../../shared/part-number";
 import { manualSuppliersWithPrices } from "../../shared/project-ops";
 import { duplicateReferences, quantityMismatch } from "../../shared/references";
 import {
+    alternativeLine,
     anyInStock,
     bestSupplier,
     hasSupplierData,
@@ -534,8 +540,14 @@ function bestColumns(project: Project): ColGroupDef<BomRow> {
                 },
                 tooltipValueGetter: params => {
                     const choice = best(params);
+                    const instead = choice?.alternative
+                        ? ` For the approved alternative ${choice.alternative}${choice.line.offer.supplierPartNumber ? ` (${choice.line.offer.supplierPartNumber})` : ""}.`
+                        : "";
                     if (choice?.partial) {
-                        return `No supplier has the whole order quantity in stock; ${supplierName(project, choice.supplier)} has the most. Order Qty, Unit price and Total price are for what it has.`;
+                        return `No supplier has the whole order quantity in stock; ${supplierName(project, choice.supplier)} has the most. Order Qty, Unit price and Total price are for what it has.${instead}`;
+                    }
+                    if (instead) {
+                        return instead.trim();
                     }
                     switch (params.value) {
                         case NONE_IN_STOCK:
@@ -547,6 +559,21 @@ function bestColumns(project: Project): ColGroupDef<BomRow> {
                     }
                 }
             }),
+            // What is bought instead of the Value's part (#97).
+            ...(project.alternativesColumn
+                ? [
+                      column("alternative", "Alternative", {
+                          initialWidth: 150,
+                          headerTooltip:
+                              alternativesPolicy() === "cheaper"
+                                  ? "Best_Alternative: the approved alternative bought instead of the Value's part, where it costs less or the part isn't in stock"
+                                  : "Best_Alternative: the approved alternative bought instead of the Value's part, where no supplier has the part in full",
+                          valueGetter: params =>
+                              best(params)?.alternative ?? null,
+                          cellClass: "cell-alternative"
+                      })
+                  ]
+                : []),
             column("orderQty", "Order Qty", {
                 type: "rightAligned",
                 initialWidth: 110,
@@ -793,6 +820,57 @@ function manualColumns(
     };
 }
 
+/**
+ * Approved alternatives (#97): manufacturer part numbers that may be bought
+ * instead of the Value's part, typed with commas between them. The tooltip
+ * says what each supplier has of them.
+ */
+function alternativesColumn(
+    project: Project,
+    readOnly: boolean
+): ColDef<BomRow> {
+    return {
+        colId: "alternatives",
+        headerName: ALTERNATIVES_HEADER,
+        headerTooltip:
+            "Approved alternatives: manufacturer part numbers that may be bought instead of the Value's part, separated by commas. Collect looks them up at every supplier.",
+        cellDataType: "text",
+        initialWidth: 200,
+        cellRenderer: readOnly ? CopyCell : undefined,
+        valueGetter: params =>
+            params.node?.rowPinned
+                ? null
+                : formatAlternatives(params.data?.alternatives),
+        tooltipValueGetter: params => {
+            const row = params.data;
+            if (!row?.alternatives || params.node?.rowPinned) {
+                return undefined;
+            }
+            const table = context(params);
+            const { quantity } = numbers(params);
+            return row.alternatives
+                .map(alternative => {
+                    const found = project.suppliers.flatMap(supplier => {
+                        const line = alternativeLine(
+                            row,
+                            alternative,
+                            supplier,
+                            table.getCollected(),
+                            table.getBuildQuantity()
+                        );
+                        return line?.offer
+                            ? [
+                                  `${SUPPLIERS[supplier].name} ${quantity(line.offer.stockQty)} in stock`
+                              ]
+                            : [];
+                    });
+                    return `${alternative}: ${found.length > 0 ? found.join(", ") : "no supplier data"}`;
+                })
+                .join("\n");
+        }
+    };
+}
+
 /** Hides or shows all columns of a group. Set on every column, because a
  *  column without `hide` keeps its previous state. */
 function hideGroup(
@@ -873,6 +951,10 @@ export function buildColumns(
                 ? REFERENCE_CHECKS[column.field]
                 : {})
         });
+        if (column.field === "value" && project.alternativesColumn) {
+            keys.set("alternatives", { kind: "alternatives" });
+            columnDefs.push(alternativesColumn(project, readOnly));
+        }
         if (column.field === "qty" && project.buildQuantity > 1) {
             columnDefs.push({
                 colId: "totalQty",
@@ -929,8 +1011,12 @@ export function buildColumns(
         );
     }
 
-    // Best price once two suppliers have prices to compare.
-    if (withData.length + manualSuppliersWithPrices(project).length >= 2) {
+    // Best price once two suppliers have prices to compare, or a supplier
+    // the part and its approved alternatives (#97).
+    if (
+        withData.length + manualSuppliersWithPrices(project).length >= 2 ||
+        (project.alternativesColumn && withData.length > 0)
+    ) {
         columnDefs.push(hideGroup(bestColumns(project), hidden.has("best")));
     }
 

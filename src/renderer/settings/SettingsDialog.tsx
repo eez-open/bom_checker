@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import {
+    ALTERNATIVES_POLICIES,
+    type AlternativesPolicy
+} from "../../shared/alternatives";
 import { CURRENCIES, isCurrencyCode } from "../../shared/currency";
 import type { SecretStatus, VaultState } from "../../shared/ipc";
 import {
@@ -21,6 +25,13 @@ import {
 import { SupplierForm } from "./SupplierForm";
 
 type Tab = "general" | "suppliers";
+
+/** When the best price buys an approved alternative (#97). */
+const POLICY_LABELS: Record<AlternativesPolicy, string> = {
+    unavailable:
+        "Buy an alternative only when no supplier has the Value's part in full",
+    cheaper: "Buy an alternative whenever it costs less"
+};
 
 const SEPARATOR_LABELS: Record<DecimalSeparator, string> = {
     system: "As in the system's regional settings",
@@ -185,6 +196,34 @@ function GeneralPanel({
                 supplier that has one (Suppliers tab), since prices in another
                 currency are left out. Mouser answers in the currency of the
                 account its API key belongs to.
+            </p>
+            <h3 className="section-gap">Approved alternatives</h3>
+            <div
+                role="radiogroup"
+                aria-label="Approved alternatives"
+                className="checkbox-list"
+            >
+                {ALTERNATIVES_POLICIES.map(policy => (
+                    <label key={policy} className="checkbox">
+                        <input
+                            type="radio"
+                            name="alternatives-policy"
+                            checked={settings.general.alternatives === policy}
+                            onChange={() =>
+                                void save({
+                                    ...settings.general,
+                                    alternatives: policy
+                                })
+                            }
+                        />
+                        {POLICY_LABELS[policy]}
+                    </label>
+                ))}
+            </div>
+            <p className="muted">
+                A BOM&apos;s Alternatives column lists manufacturer part numbers
+                that may be bought instead of the Value&apos;s part. The best
+                price buys one only as chosen here; the Value never changes.
             </p>
             <h3 className="section-gap">Numbers</h3>
             <div

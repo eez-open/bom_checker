@@ -2,6 +2,7 @@
 // Pure functions, so the whole pipeline is tested without the UI.
 
 import Papa from "papaparse";
+import { isAlternativesHeader, parseAlternatives } from "./alternatives";
 import type {
     BaseField,
     BomRow,
@@ -73,7 +74,10 @@ export type ColumnTarget =
     | { kind: "row" }
     | { kind: "base"; field: BaseField }
     | { kind: "partNumber"; supplier: SupplierId }
-    | { kind: "custom"; type: ColumnType };
+    | { kind: "custom"; type: ColumnType }
+    /** Approved alternatives (#97); several columns may have them, e.g.
+     *  Alternative1 and Alternative2. */
+    | { kind: "alternatives" };
 
 const HEADER_HINTS: [RegExp, ColumnTarget][] = [
     [/^(#|row|item|no\.?|nr\.?)$/i, { kind: "row" }],
@@ -93,6 +97,9 @@ export function suggestMapping(headers: readonly string[]): ColumnTarget[] {
     return headers.map(header => {
         if (header === "") {
             return { kind: "ignore" };
+        }
+        if (isAlternativesHeader(header)) {
+            return { kind: "alternatives" };
         }
         const candidates: ColumnTarget[] = [
             ...HEADER_HINTS.filter(([pattern]) => pattern.test(header)).map(
@@ -168,7 +175,9 @@ export function importTable(
     };
     const customIds = new Map<number, string>();
     for (const [index, target] of mapping.entries()) {
-        if (target.kind === "partNumber") {
+        if (target.kind === "alternatives") {
+            project = { ...project, alternativesColumn: true };
+        } else if (target.kind === "partNumber") {
             project = addSupplier(project, target.supplier);
         } else if (target.kind === "custom") {
             const name = uniqueColumnName(
@@ -200,6 +209,13 @@ export function importTable(
                 }
             } else if (target.kind === "partNumber" && text !== "") {
                 row.partNumbers[target.supplier] = text;
+            } else if (target.kind === "alternatives" && text !== "") {
+                const alternatives = parseAlternatives(
+                    [...(row.alternatives ?? []), text].join(",")
+                );
+                if (alternatives.length > 0) {
+                    row.alternatives = alternatives;
+                }
             } else if (target.kind === "custom" && text !== "") {
                 const value = toCustomValue(text, target.type);
                 const id = customIds.get(index)!;

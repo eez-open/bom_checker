@@ -74,6 +74,9 @@ export interface SupplierWork {
     remaining: number;
     /** Rows without a part number whose Value could be looked up. */
     valueRows: number;
+    /** Approved alternatives (#97) in `total`: their manufacturer part
+     *  numbers are looked up at every supplier. */
+    alternatives: number;
 }
 
 function rowsIn(project: Project, scope: CollectScope): readonly BomRow[] {
@@ -132,14 +135,20 @@ function valueQuery(
 }
 
 /** Distinct part numbers of a supplier in the rows of `scope`, keyed by
- *  `partNumberKey`, with the text of the first cell that has it; with
- *  `shared`, also other Arrow sources' part numbers for empty cells, and
- *  with `byValue`, the Values of rows still without one. */
+ *  `partNumberKey`, with the text of the first cell that has it; the rows'
+ *  approved alternatives (#97); with `shared`, also other Arrow sources'
+ *  part numbers for empty cells, and with `byValue`, the Values of rows
+ *  still without one. */
 function partNumbers(
     project: Project,
     supplier: SupplierId,
     scope: CollectScope
-): { byKey: Map<string, string>; flagged: number; valueRows: number } {
+): {
+    byKey: Map<string, string>;
+    flagged: number;
+    valueRows: number;
+    alternatives: number;
+} {
     const rows = rowsIn(project, scope);
     const byKey = new Map<string, string>();
     let flagged = 0;
@@ -160,8 +169,16 @@ function partNumbers(
     const add = (query: string) => {
         if (!byKey.has(partNumberKey(query))) {
             byKey.set(partNumberKey(query), query);
+            return true;
         }
+        return false;
     };
+    let alternatives = 0;
+    for (const row of rows) {
+        for (const alternative of row.alternatives ?? []) {
+            alternatives += add(alternative) ? 1 : 0;
+        }
+    }
     let valueRows = 0;
     for (const row of rows) {
         const shared = scope.shared ? sharedPartNumber(row, supplier) : null;
@@ -177,7 +194,7 @@ function partNumbers(
             }
         }
     }
-    return { byKey, flagged, valueRows };
+    return { byKey, flagged, valueRows, alternatives };
 }
 
 function isPending(
@@ -201,7 +218,11 @@ export function supplierWork(
     supplier: SupplierId,
     scope: CollectScope = {}
 ): SupplierWork {
-    const { byKey, flagged, valueRows } = partNumbers(project, supplier, scope);
+    const { byKey, flagged, valueRows, alternatives } = partNumbers(
+        project,
+        supplier,
+        scope
+    );
     const results = project.collected.results[supplier] ?? {};
     const run = project.collected.runs[supplier];
     const unfinished = run && run.state !== "complete";
@@ -213,7 +234,14 @@ export function supplierWork(
             remaining += isPending(results[key], "continue", run.id) ? 1 : 0;
         }
     }
-    return { total: byKey.size, flagged, missing, remaining, valueRows };
+    return {
+        total: byKey.size,
+        flagged,
+        missing,
+        remaining,
+        valueRows,
+        alternatives
+    };
 }
 
 /** The part numbers to look up, as typed in the BOM. */
@@ -250,14 +278,21 @@ export function summarizeRun(
     runId: string
 ): RunSummary {
     const needed = new Map<string, number>();
+    const need = (partNumber: string, row: BomRow) => {
+        const key = partNumberKey(partNumber);
+        needed.set(
+            key,
+            (needed.get(key) ?? 0) + row.qty * project.buildQuantity
+        );
+    };
     for (const row of project.rows) {
         const value = row.partNumbers[supplier];
         if (isPartNumberDefined(value)) {
-            const key = partNumberKey(value!);
-            needed.set(
-                key,
-                (needed.get(key) ?? 0) + row.qty * project.buildQuantity
-            );
+            need(value!, row);
+        }
+        // Approved alternatives (#97).
+        for (const alternative of row.alternatives ?? []) {
+            need(alternative, row);
         }
     }
     const summary: RunSummary = {
@@ -305,7 +340,8 @@ export type ResultKeys = Partial<Record<SupplierId, Set<string>>>;
 
 /**
  * The collected results of the rows `rowIds` (#40), for every supplier:
- * of their part numbers, and of their Values when they were looked up.
+ * of their part numbers and approved alternatives (#97), and of their
+ * Values when they were looked up.
  * Only keys that have a result; `rows` counts the rows with any.
  */
 export function collectedKeysOf(
@@ -325,7 +361,8 @@ export function collectedKeysOf(
                     ? cell!
                     : null,
                 sharedPartNumber(row, supplier),
-                value
+                value,
+                ...(row.alternatives ?? [])
             ]) {
                 const key = text === null ? null : partNumberKey(text);
                 if (key !== null && results[key]) {

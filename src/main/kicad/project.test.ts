@@ -226,6 +226,47 @@ describe("KiCad hierarchy", () => {
         ]);
     });
 
+    it("reads approved alternatives from Alternative1, Alternative2… (#97)", async () => {
+        const part = (reference: string, value: string, extra: string) =>
+            symbol(
+                reference,
+                value,
+                `(path "/${ROOT_UUID}" (reference "${reference}") (unit 1))`,
+                extra
+            );
+        const both =
+            '(property "Alternative1" "ALT-A") (property "Alternative2" "ALT-B")';
+        const project = await loadKicadProject(
+            "/p/test.kicad_pro",
+            files({
+                "test.kicad_pro": PROJECT_JSON,
+                "test.kicad_sch": schematic(
+                    ROOT_UUID,
+                    [
+                        part("R1", "10k", both),
+                        part("R2", "10k", both),
+                        // Other alternatives: a row of its own.
+                        part("R3", "10k", '(property "Alternative1" "ALT-C")'),
+                        part("R4", "22k", '(property "Alternative2" "ALT-D")')
+                    ].join(" ")
+                )
+            })
+        );
+        const { table } = project.variants[0]!;
+        expect(table.headers).toEqual([
+            "Reference",
+            "Value",
+            "Qty",
+            "Footprint",
+            "Alternatives"
+        ]);
+        expect(table.rows).toEqual([
+            ["R1,R2", "10k", "2", "R_0603", "ALT-A, ALT-B"],
+            ["R3", "10k", "1", "R_0603", "ALT-C"],
+            ["R4", "22k", "1", "R_0603", "ALT-D"]
+        ]);
+    });
+
     it("rejects schematics from KiCad 9 and older", async () => {
         const load = loadKicadProject(
             "/p/test.kicad_pro",

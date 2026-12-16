@@ -4,15 +4,23 @@
 // so nothing is written to parts that changed in KiCad since the import.
 
 import { relative } from "node:path";
+import {
+    alternativeFieldName,
+    alternativeFieldNumber,
+    formatAlternatives,
+    parseAlternatives
+} from "../../shared/alternatives";
 import type { KicadUpdatePlan, KicadUpdateRequest } from "../../shared/ipc";
 import { joinReferences, splitReferences } from "../../shared/references";
 import { SUPPLIERS } from "../../shared/suppliers";
 import { editFields, type FieldEdit, type FieldTarget } from "./edit";
 import {
+    alternativeFieldsOf,
     DEFAULT_VARIANT,
     KicadError,
     variantParts,
-    type KicadDesign
+    type KicadDesign,
+    type Part
 } from "./project";
 import { parseSchematic } from "./schematic";
 
@@ -35,12 +43,19 @@ function bomValue(value: string | undefined): string {
     return trimmed === "~" ? "" : trimmed;
 }
 
-/** The KiCad field a column goes to; null if it can't be written. */
+/** The KiCad field a column goes to; null if it can't be written. For
+ *  alternatives (#97), a description of their fields. */
 function resolveField(
     column: KicadUpdateRequest["columns"][number],
     fieldNames: ReadonlySet<string>,
     warnings: string[]
 ): { field: string; newField: boolean } | null {
+    if (column.alternatives) {
+        return {
+            field: `${alternativeFieldName(1)}, ${alternativeFieldName(2)}…`,
+            newField: alternativeFieldsOf(fieldNames).length === 0
+        };
+    }
     if (column.supplier) {
         const supplier = SUPPLIERS[column.supplier];
         const names = [...fieldNames];
@@ -101,6 +116,7 @@ export function planKicadUpdate(
     const fieldNames = new Set(
         design.units.flatMap(unit => Object.keys(unit.symbol.properties))
     );
+    const alternatives = alternativeFields(fieldNames);
     const columns = request.columns.flatMap(column => {
         const resolved = resolveField(column, fieldNames, warnings);
         return resolved && (!only || only.has(column.key))
@@ -173,49 +189,60 @@ export function planKicadUpdate(
             if (value === "" && column.field === VALUE_FIELD) {
                 continue;
             }
+            // Alternatives go to one field each, emptying the others (#97).
+            const list = column.alternatives ? parseAlternatives(value) : [];
+            const fields: { field: string; value: string }[] =
+                column.alternatives
+                    ? alternatives(list.length).map((field, index) => ({
+                          field,
+                          value: list[index] ?? ""
+                      }))
+                    : [{ field: column.field, value }];
             let changed = false;
             for (const part of group) {
-                for (const unit of part.units) {
-                    const instance = unit.symbol.instances.find(
-                        i => i.path === unit.sheetPath
-                    );
-                    const override =
-                        variant === DEFAULT_VARIANT
-                            ? undefined
-                            : instance?.variants[variant]?.fields;
-                    const target: FieldTarget =
-                        override && column.field in override
-                            ? {
-                                  kind: "variant",
-                                  symbol: unit.symbol.uuid,
-                                  path: unit.sheetPath,
-                                  variant,
-                                  field: column.field
-                              }
-                            : {
-                                  kind: "property",
-                                  symbol: unit.symbol.uuid,
-                                  field: column.field
-                              };
-                    const current =
-                        target.kind === "variant"
-                            ? override![column.field]
-                            : unit.symbol.properties[column.field];
-                    if (bomValue(current) === value) {
-                        continue;
+                for (const { field, value } of fields) {
+                    for (const unit of part.units) {
+                        const instance = unit.symbol.instances.find(
+                            i => i.path === unit.sheetPath
+                        );
+                        const override =
+                            variant === DEFAULT_VARIANT
+                                ? undefined
+                                : instance?.variants[variant]?.fields;
+                        const target: FieldTarget =
+                            override && field in override
+                                ? {
+                                      kind: "variant",
+                                      symbol: unit.symbol.uuid,
+                                      path: unit.sheetPath,
+                                      variant,
+                                      field
+                                  }
+                                : {
+                                      kind: "property",
+                                      symbol: unit.symbol.uuid,
+                                      field
+                                  };
+                        const current =
+                            target.kind === "variant"
+                                ? override![field]
+                                : unit.symbol.properties[field];
+                        if (bomValue(current) === value) {
+                            continue;
+                        }
+                        const key = `${unit.file}\n${JSON.stringify(target)}`;
+                        const earlier = targets.get(key);
+                        if (earlier && earlier.value !== value) {
+                            conflicts.add(key);
+                        }
+                        targets.set(key, {
+                            file: unit.file,
+                            target,
+                            value,
+                            column: column.key
+                        });
+                        changed = true;
                     }
-                    const key = `${unit.file}\n${JSON.stringify(target)}`;
-                    const earlier = targets.get(key);
-                    if (earlier && earlier.value !== value) {
-                        conflicts.add(key);
-                    }
-                    targets.set(key, {
-                        file: unit.file,
-                        target,
-                        value,
-                        column: column.key
-                    });
-                    changed = true;
                 }
             }
             if (changed) {
@@ -224,8 +251,10 @@ export function planKicadUpdate(
                     key: column.key,
                     references: group.map(part => part.reference).join(","),
                     field: column.field,
-                    from: bomValue(group[0]!.fields[column.field]),
-                    to: value
+                    from: column.alternatives
+                        ? alternativesOf(group[0]!)
+                        : bomValue(group[0]!.fields[column.field]),
+                    to: column.alternatives ? formatAlternatives(list) : value
                 });
             }
         }
@@ -266,6 +295,39 @@ export function planKicadUpdate(
         changes
     }));
     return { plan, edits };
+}
+
+/**
+ * The fields for `count` alternatives (#97): the project's own, in order
+ * (all of them, so that ones no longer needed are emptied), then new ones
+ * numbered after them.
+ */
+function alternativeFields(
+    fieldNames: ReadonlySet<string>
+): (count: number) => string[] {
+    const existing = alternativeFieldsOf(fieldNames);
+    const last = Math.max(
+        0,
+        ...existing.map(name => alternativeFieldNumber(name)!)
+    );
+    return count => [
+        ...existing,
+        ...Array.from(
+            { length: Math.max(0, count - existing.length) },
+            (_, i) => alternativeFieldName(last + i + 1)
+        )
+    ];
+}
+
+/** A part's alternatives in KiCad, as the BOM shows them. */
+function alternativesOf(part: Part): string {
+    return formatAlternatives(
+        parseAlternatives(
+            alternativeFieldsOf(Object.keys(part.fields))
+                .map(name => bomValue(part.fields[name]))
+                .join(",")
+        )
+    );
 }
 
 /** The files' new text; checks each one by reading it back. */

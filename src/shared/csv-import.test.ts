@@ -179,3 +179,32 @@ describe("importTable", () => {
         );
     });
 });
+
+describe("approved alternatives (#97)", () => {
+    it("are read from Alternatives or Alternative1, Alternative2… columns", () => {
+        const table = parseCsv(
+            "Reference,Value,Alternative1,Alternative2,Notes\n" +
+                "U1,LM358,LM358B,TS358,x\n" +
+                "U2,NE555,,,\n"
+        );
+        const mapping = suggestMapping(table.headers);
+        expect(mapping.slice(2, 4)).toEqual([
+            { kind: "alternatives" },
+            { kind: "alternatives" }
+        ]);
+        expect(validateMapping(mapping)).toEqual([]);
+        const { project } = importTable(table, mapping, SOURCE);
+        expect(project.alternativesColumn).toBe(true);
+        expect(project.customColumns.map(column => column.name)).toEqual([
+            "Notes"
+        ]);
+        expect(project.rows.map(row => row.alternatives)).toEqual([
+            ["LM358B", "TS358"],
+            undefined
+        ]);
+        expect(project.rows[0]?.value).toBe("LM358");
+        expect(suggestMapping(["Alternatives"])).toEqual([
+            { kind: "alternatives" }
+        ]);
+    });
+});

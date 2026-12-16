@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ALTERNATIVES_POLICIES } from "../../shared/alternatives";
 import { CURRENCIES } from "../../shared/currency";
 import { exportPresetSchema } from "../../shared/export";
 import { IpcChannel } from "../../shared/ipc";
@@ -36,7 +37,8 @@ const generalSchema = z.object({
     logApiResponses: z.boolean(),
     exportPresets: z.array(exportPresetSchema).max(50),
     decimalSeparator: z.enum(DECIMAL_SEPARATORS),
-    currency: z.enum(CURRENCIES.map(([code]) => code))
+    currency: z.enum(CURRENCIES.map(([code]) => code)),
+    alternatives: z.enum(ALTERNATIVES_POLICIES)
 });
 const configSchema = z.record(z.string(), z.union([z.string(), z.number()]));
 const secretChangesSchema = z.record(z.string(), z.string().nullable());

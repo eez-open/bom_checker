@@ -81,13 +81,56 @@ describe("collection work", () => {
             flagged: 1,
             missing: 2,
             remaining: 0,
-            valueRows: 0
+            valueRows: 0,
+            alternatives: 0
         });
         expect(partNumbersToCollect(project, "mouser", "all")).toEqual([
             "A-1",
             "B-2"
         ]);
         expect(partNumbersToCollect(project, "digikey", "all")).toEqual([]);
+    });
+
+    it("looks up approved alternatives at every supplier (#97)", () => {
+        const withAlternatives: Project = {
+            ...project,
+            suppliers: ["digikey", "mouser"],
+            rows: project.rows.map((row, index) =>
+                index === 0
+                    ? { ...row, alternatives: ["ALT-1", "b-2"] }
+                    : index === 3
+                      ? { ...row, alternatives: ["ALT-2"] }
+                      : row
+            )
+        };
+        // B-2 is a part number of another row already.
+        expect(supplierWork(withAlternatives, "mouser")).toMatchObject({
+            total: 4,
+            alternatives: 2
+        });
+        expect(partNumbersToCollect(withAlternatives, "mouser", "all")).toEqual(
+            ["A-1", "B-2", "ALT-1", "ALT-2"]
+        );
+        // Also where the supplier has no part number for the row.
+        expect(
+            partNumbersToCollect(withAlternatives, "digikey", "all")
+        ).toEqual(["ALT-1", "b-2", "ALT-2"]);
+        const found = withResults(withAlternatives, {
+            "ALT-1": {
+                status: "found",
+                offer: offer(5),
+                matchedBy: "mpn",
+                runId: "r1",
+                fetchedAt: AT
+            }
+        });
+        expect(summarizeRun(found, "mouser", "r1")).toMatchObject({
+            requested: 1,
+            found: 1
+        });
+        expect(
+            collectedKeysOf(found, new Set([withAlternatives.rows[0]!.id])).keys
+        ).toEqual({ mouser: new Set(["ALT-1"]) });
     });
 
     it("continues an interrupted run where it stopped", () => {

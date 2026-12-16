@@ -43,6 +43,9 @@ export interface BomRow {
     /** Confirmed by the user (#86): order more than needed, up to a price
      *  break, where that costs less in total. */
     buyToBreak?: true;
+    /** Approved alternatives (#97): manufacturer part numbers that may be
+     *  bought instead of the Value's part, in order. Never empty. */
+    alternatives?: string[];
 }
 
 /** A supplier without an API (#20), e.g. a local shop or an enclosure
@@ -114,6 +117,8 @@ export interface Project {
     /** Suppliers that have a part-number column, in `SUPPLIER_IDS` order. */
     suppliers: SupplierId[];
     customColumns: CustomColumn[];
+    /** The BOM has an Alternatives column (#97). */
+    alternativesColumn?: true;
     /** Suppliers without an API, in the order they were added. */
     manualSuppliers: ManualSupplier[];
     rows: BomRow[];
@@ -232,4 +237,5 @@ export type ColumnKey =
     | { kind: "base"; field: BaseField }
     | { kind: "partNumber"; supplier: SupplierId }
     | { kind: "custom"; id: string }
-    | { kind: "manual"; supplier: string; field: ManualField };
+    | { kind: "manual"; supplier: string; field: ManualField }
+    | { kind: "alternatives" };

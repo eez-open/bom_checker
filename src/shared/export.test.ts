@@ -385,6 +385,60 @@ describe("export", () => {
         expect(missing.rows.slice(1).map(row => row[1])).toEqual(["J1"]);
     });
 
+    it("exports approved alternatives and the one bought (#97)", () => {
+        const sample = sampleProject();
+        // J1's part isn't found; its alternative is.
+        const project: Project = {
+            ...sample,
+            alternativesColumn: true,
+            rows: sample.rows.map(row =>
+                row.reference === "J1"
+                    ? { ...row, alternatives: ["ALT-3", "ALT-4"] }
+                    : row
+            ),
+            collected: {
+                ...sample.collected,
+                results: {
+                    ...sample.collected.results,
+                    mouser: {
+                        ...sample.collected.results.mouser,
+                        "ALT-3": found({
+                            supplierPartNumber: "81-ALT-3",
+                            manufacturerPartNumber: "ALT-3",
+                            priceBreaks: [{ qty: 1, unitPrice: 0.5 }]
+                        })
+                    }
+                }
+            }
+        };
+        const sheet = buildBomSheet(
+            project,
+            PREFERENCE,
+            preset(project, "All data"),
+            NUMBERS
+        );
+        const headers = sheet.rows[0]!;
+        const cell = (reference: string, header: string) =>
+            sheet.rows.find(row => row[1] === reference)![
+                headers.indexOf(header)
+            ];
+        expect(headers.slice(0, 4)).toEqual([
+            "Row",
+            "Reference",
+            "Value",
+            "Alternatives"
+        ]);
+        expect(cell("J1", "Value")).toBe("Conn");
+        expect(cell("J1", "Alternatives")).toBe("ALT-3, ALT-4");
+        expect(cell("J1", "Best_Supplier")).toBe("Mouser");
+        expect(cell("J1", "Best_Alternative")).toBe("ALT-3");
+        expect(cell("J1", "Best_Part number")).toBe("81-ALT-3");
+        expect(cell("J1", "Best_Total price")).toBeCloseTo(0.5);
+        // The Value's part: no alternative.
+        expect(cell("U1", "Best_Alternative")).toBeNull();
+        expect(cell("U1", "Best_Part number")).toBe("X");
+    });
+
     it("describes the export on an Info sheet", () => {
         const project = {
             ...sampleProject(),

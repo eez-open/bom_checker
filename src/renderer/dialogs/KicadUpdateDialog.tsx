@@ -4,6 +4,10 @@ import type {
     KicadUpdateRequest,
     KicadUpdateResult
 } from "../../shared/ipc";
+import {
+    ALTERNATIVES_HEADER,
+    formatAlternatives
+} from "../../shared/alternatives";
 import { markWrittenToKicad } from "../../shared/kicad-sync";
 import type { Project } from "../../shared/model";
 import { SUPPLIERS } from "../../shared/suppliers";
@@ -36,7 +40,16 @@ function updateRequest(project: Project): KicadUpdateRequest {
                 key: `custom:${column.id}`,
                 label: column.name,
                 field: column.name
-            }))
+            })),
+            ...(project.alternativesColumn
+                ? [
+                      {
+                          key: ALTERNATIVES,
+                          label: ALTERNATIVES_HEADER,
+                          alternatives: true as const
+                      }
+                  ]
+                : [])
         ],
         rows: project.rows.map(row => ({
             reference: row.reference,
@@ -53,7 +66,10 @@ function updateRequest(project: Project): KicadUpdateRequest {
                         `custom:${column.id}`,
                         String(row.custom[column.id] ?? "")
                     ])
-                )
+                ),
+                ...(project.alternativesColumn
+                    ? { [ALTERNATIVES]: formatAlternatives(row.alternatives) }
+                    : {})
             }
         }))
     };
@@ -61,6 +77,8 @@ function updateRequest(project: Project): KicadUpdateRequest {
 
 /** The Value column's key, as Sync KiCad… has it. */
 const VALUE = "value";
+/** The Alternatives column's key (#97), as Sync KiCad… has it. */
+const ALTERNATIVES = "alternatives";
 const WRITE_VALUES_KEY = "kicad-update-values";
 
 /** Whether to write Values: a Value goes to the PCB too, so only when

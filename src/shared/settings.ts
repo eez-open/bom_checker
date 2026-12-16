@@ -1,6 +1,11 @@
 // App settings that aren't secret (settings.json). Secrets are in the vault.
 
 import {
+    ALTERNATIVES_POLICIES,
+    DEFAULT_ALTERNATIVES_POLICY,
+    type AlternativesPolicy
+} from "./alternatives";
+import {
     DEFAULT_CURRENCY,
     isCurrencyCode,
     type CurrencyCode
@@ -27,6 +32,8 @@ export interface GeneralSettings {
     decimalSeparator: DecimalSeparator;
     /** Prices are compared and added up in this currency (#93). */
     currency: CurrencyCode;
+    /** When the best price buys an approved alternative (#97). */
+    alternatives: AlternativesPolicy;
 }
 
 export interface AppSettings {
@@ -64,7 +71,12 @@ export function normalizeSettings(raw: unknown): AppSettings {
                 : "system",
             currency: isCurrencyCode(general.currency)
                 ? general.currency
-                : DEFAULT_CURRENCY
+                : DEFAULT_CURRENCY,
+            alternatives: ALTERNATIVES_POLICIES.includes(
+                general.alternatives as AlternativesPolicy
+            )
+                ? (general.alternatives as AlternativesPolicy)
+                : DEFAULT_ALTERNATIVES_POLICY
         },
         suppliers: Object.fromEntries(
             ACCOUNT_IDS.map(id => [

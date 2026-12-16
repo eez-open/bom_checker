@@ -1442,6 +1442,12 @@ path.cost-slice {
     background: #dafbe1;
 }
 
+/* The approved alternative the best price buys (#97). */
+.cell-alternative {
+    color: #8250df;
+    font-weight: 600;
+}
+
 /* The quantity stays at the right; the icon that opens Cheaper price
    breaks is at the left. */
 .price-break-cell {

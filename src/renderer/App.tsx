@@ -47,7 +47,7 @@ import { documentName, isDirty, useDocument } from "./store/document";
 import {
     loadAppSettings,
     useAppSettings,
-    useBaseCurrency,
+    usePricing,
     useNumbers
 } from "./store/settings";
 import { shownTab, useUi, type TableGroup } from "./store/ui";
@@ -203,7 +203,7 @@ export function App() {
     );
     const listDirty = useWorkspace(isListDirty);
     const dirty = (open && shownDirty) || waitingDirty || listDirty;
-    const currency = useBaseCurrency();
+    const pricing = usePricing();
     const preference = useAppSettings(
         state => state.settings.general.supplierOrder
     );
@@ -227,14 +227,15 @@ export function App() {
 
     const totals = useMemo(
         () => bomTotals(project, preference),
-        // bomTotals uses the currency (#93).
+        // bomTotals uses the currency (#93) and when to buy approved
+        // alternatives (#97).
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [project, preference, currency]
+        [project, preference, pricing]
     );
     const foreign = useMemo(
         () => foreignCurrencies(project),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [project, currency]
+        [project, pricing]
     );
     const withData = suppliersWithData(project);
     const priced = withData.length + manualSuppliersWithPrices(project).length;

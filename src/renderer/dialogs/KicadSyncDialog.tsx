@@ -32,7 +32,7 @@ type State =
       };
 
 const SECTIONS: { kind: SyncChange["kind"]; title: string }[] = [
-    { kind: "column", title: "New supplier columns" },
+    { kind: "column", title: "New columns" },
     { kind: "added", title: "Added in KiCad" },
     { kind: "removed", title: "No longer in KiCad's BOM" },
     { kind: "changed", title: "Changed in KiCad" }
@@ -41,7 +41,9 @@ const SECTIONS: { kind: SyncChange["kind"]; title: string }[] = [
 function describe(change: SyncChange): string {
     switch (change.kind) {
         case "column":
-            return `${SUPPLIERS[change.supplier].name}, with ${change.count} part number${change.count === 1 ? "" : "s"}`;
+            return change.supplier
+                ? `${SUPPLIERS[change.supplier].name}, with ${change.count} part number${change.count === 1 ? "" : "s"}`
+                : `Alternatives, for ${change.count} part${change.count === 1 ? "" : "s"}`;
         case "added":
             return `${change.references.join(", ")}${change.description ? ` · ${change.description}` : ""}`;
         case "removed":

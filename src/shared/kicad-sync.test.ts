@@ -392,3 +392,75 @@ describe("syncing with KiCad", () => {
         });
     });
 });
+
+describe("syncing approved alternatives (#97)", () => {
+    function bom(alternatives?: string[]): Project {
+        const project: Project = addRow(
+            {
+                ...createProject(),
+                source: { kind: "kicad", path: "/p/board.kicad_pro" }
+            },
+            createRow({
+                reference: "U1",
+                value: "LM358",
+                ...(alternatives ? { alternatives } : {})
+            })
+        );
+        return {
+            ...project,
+            source: {
+                ...project.source,
+                kicadValues: importedKicadValues(project)
+            }
+        };
+    }
+
+    const kicad = (alternatives: string) =>
+        readKicadBom(createProject(), {
+            headers: ["Reference", "Value", "Qty", "Footprint", "Alternatives"],
+            rows: [["U1", "LM358", "1", "", alternatives]]
+        });
+
+    it("adds the column when KiCad has alternatives", () => {
+        const project = bom();
+        const table = kicad("LM358B, TS358");
+        const plan = planSync(project, table);
+        expect(plan.changes).toEqual([
+            { kind: "column", id: "column:alternatives", count: 1 }
+        ]);
+        const synced = applySync(project, table, plan, new Set(plan.selected));
+        expect(synced.alternativesColumn).toBe(true);
+        expect(synced.rows[0]).toMatchObject({
+            value: "LM358",
+            alternatives: ["LM358B", "TS358"]
+        });
+        expect(synced.source.kicadValues?.U1?.alternatives).toBe(
+            "LM358B, TS358"
+        );
+        // Nothing more the next time.
+        expect(planSync(synced, table).changes).toEqual([]);
+    });
+
+    it("takes alternatives changed in KiCad, and keeps the BOM's own", () => {
+        const project = {
+            ...bom(["LM358B"]),
+            alternativesColumn: true as const
+        };
+        project.source.kicadValues = importedKicadValues(project);
+        const changedInKicad = planSync(project, kicad("LM358B, TS358"));
+        expect(changedInKicad.changes).toMatchObject([
+            {
+                kind: "changed",
+                label: "Alternatives",
+                from: "LM358B",
+                to: "LM358B, TS358",
+                bothChanged: false
+            }
+        ]);
+        const changedInBom = {
+            ...project,
+            rows: project.rows.map(row => ({ ...row, alternatives: ["X"] }))
+        };
+        expect(planSync(changedInBom, kicad("LM358B")).changes).toEqual([]);
+    });
+});

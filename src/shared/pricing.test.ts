@@ -12,12 +12,14 @@ import {
     bomTotals,
     cheaperBreak,
     foreignCurrencies,
+    hasSupplierData,
     matchesRowView,
     orderQuantity,
     priceAt,
     supplierLine,
     supplierTotal
 } from "./pricing";
+import { setAlternativesPolicy } from "./alternatives";
 import { setBaseCurrency } from "./currency";
 import { addRow, createProject, createRow } from "./project-ops";
 
@@ -701,6 +703,118 @@ describe("supplier total", () => {
         expect(supplierTotal(project, "digikey")).toEqual({
             total: 0,
             priced: 0
+        });
+    });
+});
+
+describe("approved alternatives (#97)", () => {
+    const PREFERENCE: SupplierId[] = ["digikey", "mouser"];
+
+    /** 100 needed. Mouser has the row's part (MPN-A) at €1 with `stock`;
+     *  DigiKey has the alternative ALT-B at €0.50, in cut tape and on a
+     *  reel. */
+    function project(stock: number): Project {
+        const base = setup(100, {
+            mouser: found({
+                manufacturerPartNumber: "MPN-A",
+                stockQty: stock,
+                priceBreaks: [{ qty: 1, unitPrice: 1 }]
+            })
+        });
+        const alternative = (sku: string, fields: Partial<SupplierOffer>) =>
+            offer({
+                supplierPartNumber: sku,
+                manufacturerPartNumber: "ALT-B",
+                priceBreaks: [{ qty: 1, unitPrice: 0.5 }],
+                ...fields
+            });
+        return {
+            ...base,
+            suppliers: ["digikey", "mouser"],
+            rows: base.rows.map(row => ({
+                ...row,
+                value: "MPN-A",
+                alternatives: ["ALT-B"]
+            })),
+            collected: {
+                runs: {},
+                results: {
+                    ...base.collected.results,
+                    digikey: {
+                        // Several items: the one in stock is taken.
+                        "ALT-B": {
+                            status: "ambiguous",
+                            runId: "r",
+                            fetchedAt: AT,
+                            candidates: [
+                                alternative("B-REEL", {
+                                    moq: 1000,
+                                    stockQty: 5000
+                                }),
+                                alternative("B-CT", { stockQty: 500 }),
+                                alternative("OTHER", {
+                                    manufacturerPartNumber: "ALT-BX",
+                                    priceBreaks: [{ qty: 1, unitPrice: 0.1 }]
+                                })
+                            ]
+                        }
+                    }
+                }
+            }
+        };
+    }
+
+    const best = (bom: Project) =>
+        bestSupplier(
+            bom.rows[0]!,
+            bom.collected,
+            bom.suppliers,
+            PREFERENCE,
+            bom.buildQuantity
+        );
+
+    it("buys the row's own part when a supplier has it in full", () => {
+        setAlternativesPolicy("unavailable");
+        expect(best(project(1000))).toMatchObject({
+            supplier: "mouser",
+            alternative: null,
+            line: { total: 100 }
+        });
+    });
+
+    it("buys an alternative when no supplier has the part in full", () => {
+        setAlternativesPolicy("unavailable");
+        expect(best(project(10))).toMatchObject({
+            supplier: "digikey",
+            alternative: "ALT-B",
+            partial: false,
+            line: { total: 50, offer: { supplierPartNumber: "B-CT" } }
+        });
+        // Without the alternatives, Mouser's 10 are the best there is.
+        const own = project(10);
+        delete own.rows[0]!.alternatives;
+        expect(best(own)).toMatchObject({ supplier: "mouser", partial: true });
+    });
+
+    it("buys an alternative whenever it costs less, if chosen", () => {
+        setAlternativesPolicy("cheaper");
+        try {
+            expect(best(project(1000))).toMatchObject({
+                supplier: "digikey",
+                alternative: "ALT-B"
+            });
+        } finally {
+            setAlternativesPolicy("unavailable");
+        }
+    });
+
+    it("counts the alternatives' data for the row", () => {
+        const bom = project(0);
+        expect(hasSupplierData(bom.rows[0]!, bom)).toBe(true);
+        expect(anyInStock(bom.rows[0]!, bom)).toBe(true);
+        expect(bomTotals(bom, PREFERENCE)).toMatchObject({
+            total: 50,
+            covered: 1
         });
     });
 });

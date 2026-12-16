@@ -19,6 +19,8 @@ const TARGET_OPTIONS: { label: string; target: ColumnTarget }[] = [
     { label: "Value", target: { kind: "base", field: "value" } },
     { label: "Qty", target: { kind: "base", field: "qty" } },
     { label: "Footprint", target: { kind: "base", field: "footprint" } },
+    // Several columns may have them (#97).
+    { label: "Approved alternatives", target: { kind: "alternatives" } },
     ...ALL_SUPPLIERS.map(supplier => ({
         label: `${supplier.name} part number`,
         target: { kind: "partNumber", supplier: supplier.id } as const

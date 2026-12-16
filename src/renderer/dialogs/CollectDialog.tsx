@@ -769,8 +769,10 @@ function SupplierChoice({
                         {requests === 1 ? "request" : "requests"}
                         {readiness.remainingToday !== null &&
                             ` · ${readiness.remainingToday} left today`}
+                        {work.alternatives > 0 &&
+                            ` · with ${work.alternatives} approved ${work.alternatives === 1 ? "alternative" : "alternatives"}`}
                         {work.flagged > 0 &&
-                            ` · ${work.flagged} ${work.flagged === 1 ? "cell lists" : "cells list"} alternatives and ${work.flagged === 1 ? "is" : "are"} skipped`}
+                            ` · ${work.flagged} ${work.flagged === 1 ? "cell lists" : "cells list"} several part numbers and ${work.flagged === 1 ? "is" : "are"} skipped`}
                     </p>
                     {readiness.remainingToday !== null &&
                         requests > readiness.remainingToday && (
