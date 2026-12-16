@@ -7,6 +7,8 @@ const ALLOWED_HOSTS = [
     new RegExp(String.raw`^([a-z0-9-]+\.)*mouser\.${TOP_LEVEL}$`),
     /^([a-z0-9-]+\.)*tme\.eu$/,
     /^([a-z0-9-]+\.)*lcsc\.com$/,
+    // Arrow and its Verical marketplace (#62).
+    /^([a-z0-9-]+\.)*(arrow|verical)\.com$/,
     // Farnell, Newark and element14 (#101).
     /^([a-z0-9-]+\.)*(farnell|newark|element14)\.com$/,
     /^([a-z0-9-]+\.)*element14\.cn$/

@@ -11,6 +11,9 @@ describe("isAllowedExternalUrl", () => {
         "https://www.tme.eu/hr/details/abc/",
         "https://www.mouser.co.uk/",
         "https://www.digikey.com.au/",
+        "https://developers.arrow.com/api/",
+        "https://www.arrow.com/en/products/bav99",
+        "https://www.verical.com/pd/x",
         "https://si.farnell.com/w/search?st=2675152",
         "https://www.newark.com/",
         "https://sg.element14.com/",
@@ -26,6 +29,7 @@ describe("isAllowedExternalUrl", () => {
         "https://evil-digikey.com/",
         "https://tme.eu.example.com/",
         "https://farnell.com.evil.example/",
+        "https://sparrow.com/",
         "file:///C:/Windows/system32/calc.exe",
         "javascript:alert(1)",
         "not a url"
