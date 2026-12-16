@@ -4,6 +4,34 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-16
+
+### Added
+
+- **Approved alternatives** (#97): a BOM can have an **Alternatives** column, next to Value, with manufacturer part numbers that may be bought instead of the row's own part, separated by commas. **Columns…** adds it under *Approved alternatives*. The Value and the suppliers' part numbers never change for them, in the BOM or in KiCad.
+    - In a KiCad project, alternatives are the fields *Alternative1*, *Alternative2* and so on. Import KiCad… and Sync KiCad… read them into the Alternatives column (Sync offers the column under *New columns*), and Update KiCad… writes them back, one part number per field, emptying fields no longer needed. Parts with different alternatives get rows of their own.
+    - Importing a CSV file maps *Alternatives* and *Alternative1*, *Alternative2*… columns to it.
+    - **Collect…** looks up each alternative at every supplier of the BOM. Hover over an Alternatives cell for what each supplier has of each.
+    - **Best price:** by default, an alternative is bought only when no supplier has the whole quantity of the row's own part; **Settings → General → Approved alternatives** can buy one whenever it costs less instead. The Best price group then has an **Alternative** column naming the alternative bought, and exports get *Alternatives*, *Best_Alternative* and *Best_Part number*, the supplier's part number of what is bought.
+    - A BOM list's Combined BOM keeps the alternatives that all of a merged row's rows have.
+- **Farnell** as a supplier, through element14's Product Search API, for Farnell, Newark and element14 (Settings → Suppliers → Farnell: API key, and the **Store** of your country, whose currency the prices are in). With the **Customer ID** and **Secret key** of a Farnell account, requests are signed and return the account's contract prices. The Farnell column takes Farnell or Newark order codes and manufacturer part numbers; Ctrl+6 shows or hides it in the View menu, and Arrow's inventory sources move to Ctrl+7 to Ctrl+9. Built from element14's documentation; not yet tried with a real key (#101).
+- **All of DigiKey's sites and currencies** in DigiKey's settings, and **Settings → General → Currency**, EUR by default: the currency that totals and the best price are in, and that typed prices of suppliers without an API count as. Prices aren't converted, so set each supplier's currency to the same one; prices in another currency are left out of totals, as before (#93).
+- **Check for Updates…** in the Help menu and in the About box asks GitHub whether a newer version has been released, and offers to open its page (#92).
+- **Keep all part numbers as is** in Unify part numbers, at the top of a component with several suppliers, chooses *Keep as is* for all of them at once (#94).
+- **Unified BOMs are marked** (#96): a BOM imported from KiCad that Unify changed is marked *Unified* in the BOM list, and a note above its table says when, with a link to Update KiCad…, until Update KiCad… or Sync KiCad… is done on it.
+
+### Changed
+
+- The BOM list can be made wider or narrower: drag the edge between the list and the BOM, or focus it and use the arrow keys; double-click it for the first width. The app remembers the width (#102).
+- Unify part numbers lists the BOMs a component is used in one per line, the BOM's name larger and in the accent colour, so it's clear which BOMs will change (#95).
+- BOM files are now **format 10** (unified BOMs and approved alternatives): earlier versions can't open BOMs saved by this one. A text column of your own named *Farnell*, *Newark* or *element14* becomes Farnell's part-number column, and columns named *Alternative1*, *Alternative2*… become the Alternatives column.
+
+### Fixed
+
+- **Import KiCad…** and **Sync KiCad…** made duplicate rows when some parts of a KiCad row had no part number for a supplier and others had one, e.g. capacitors added later without the Arrow numbers of the others. Such parts now stay in the row of the parts that have one, unless they fit two rows that differ in a part number (#98).
+- The window stayed empty when the app was started with a lower-case drive letter in its path, e.g. from some terminals.
+- Arrow's product links and the link to its developer site in Settings didn't open.
+
 ## [0.15.0] - 2026-11-17
 
 ### Added

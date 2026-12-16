@@ -651,6 +651,10 @@ These points couldn't be settled from documentation and should be the first thin
 
 ## 15. Status
 
+### Version 0.16.0
+
+Approved alternatives: an Alternatives column, the KiCad fields Alternative1, Alternative2…, looked up by Collect and bought by the best price as Settings → General says (#97, sections 5.1–5.3, 9.2–9.5). Farnell as a supplier, with the store's currency and signed contract prices (#101, section 6.3). All of DigiKey's sites and currencies, and a currency for totals (#93, section 5.5). Unify keeps all part numbers of a component at once (#94), lists BOMs one per line (#95) and marks the BOMs it changed until Update KiCad… (#96, file format 10). The BOM list pane is resizable (#102). Import and sync keep parts without a supplier's part number in KiCad's row (#98). Check for Updates… (#92). CI runs on GitHub Actions again. Unit tests: 370; end-to-end tests: 33.
+
 ### Version 0.15.0
 
 Unify reports part numbers that different components share instead of joining them (#90, section 9.5). Rows can be ordered up to a price break that costs less, when confirmed (#86, section 5.3; file format 9). The View menu marks only the shown tab. Unit tests: 315; end-to-end tests: 30.
