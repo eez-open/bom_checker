@@ -12,9 +12,16 @@ import {
     setListQuantities
 } from "./list-commands";
 import { QuantityInput } from "./QuantityInput";
+import { Splitter, usePaneWidth } from "./Splitter";
 import { isDirty, useDocument } from "./store/document";
 import { useUi } from "./store/ui";
 import { COMBINED, useWorkspace } from "./store/workspace";
+
+/** The list pane's width (#102): first, and the narrowest and widest it can
+ *  be made. */
+const PANE_WIDTH = 220;
+const MIN_PANE_WIDTH = 160;
+const MAX_PANE_WIDTH = 640;
 
 function ListItem({
     id,
@@ -95,6 +102,12 @@ export function ListPane() {
         state => state.open && !state.readOnly && state.project.rows.length > 0
     );
     const selectedRows = useUi(state => state.selectedRowIds.length);
+    const pane = usePaneWidth(
+        "bom-list",
+        PANE_WIDTH,
+        MIN_PANE_WIDTH,
+        MAX_PANE_WIDTH
+    );
     if (!list) {
         return null;
     }
@@ -117,117 +130,135 @@ export function ListPane() {
     const canRemove = selected !== null && list.boms.includes(selected);
 
     return (
-        <nav className="list-pane" aria-label="BOM list">
-            <h2 className="list-pane-title" title={list.filePath}>
-                {fileTitle(list.filePath)}
-                {listDirty && (
-                    <span
-                        className="list-item-mark"
-                        role="img"
-                        aria-label="unsaved"
-                        title="Unsaved changes to the list: Save while Combined is shown, or Save All"
-                    />
-                )}
-            </h2>
-            {/* General information about the list (#72); typing is one
-                undo step of the list until the field is left (#77). */}
-            <label className="list-description">
-                <span>Description</span>
-                <textarea
-                    value={list.description}
-                    rows={3}
-                    maxLength={MAX_LIST_DESCRIPTION}
-                    placeholder="What the BOMs are for, notes for ordering…"
-                    onChange={event => editListDescription(event.target.value)}
-                    onBlur={endDescriptionEdit}
-                />
-            </label>
-            {message && (
-                <p className="list-pane-message" role="alert">
-                    {message}
-                </p>
-            )}
-            <h3>BOMs</h3>
-            {list.boms.length > 0 ? (
-                <ul className="list-items">
-                    {list.boms.map(path =>
-                        item(path, list.perDevice[path] ?? 1)
+        <>
+            <nav
+                className="list-pane"
+                aria-label="BOM list"
+                style={{ width: pane.width }}
+            >
+                <h2 className="list-pane-title" title={list.filePath}>
+                    {fileTitle(list.filePath)}
+                    {listDirty && (
+                        <span
+                            className="list-item-mark"
+                            role="img"
+                            aria-label="unsaved"
+                            title="Unsaved changes to the list: Save while Combined is shown, or Save All"
+                        />
                     )}
+                </h2>
+                {/* General information about the list (#72); typing is one
+                undo step of the list until the field is left (#77). */}
+                <label className="list-description">
+                    <span>Description</span>
+                    <textarea
+                        value={list.description}
+                        rows={3}
+                        maxLength={MAX_LIST_DESCRIPTION}
+                        placeholder="What the BOMs are for, notes for ordering…"
+                        onChange={event =>
+                            editListDescription(event.target.value)
+                        }
+                        onBlur={endDescriptionEdit}
+                    />
+                </label>
+                {message && (
+                    <p className="list-pane-message" role="alert">
+                        {message}
+                    </p>
+                )}
+                <h3>BOMs</h3>
+                {list.boms.length > 0 ? (
+                    <ul className="list-items">
+                        {list.boms.map(path =>
+                            item(path, list.perDevice[path] ?? 1)
+                        )}
+                    </ul>
+                ) : (
+                    <p className="muted">No BOMs yet.</p>
+                )}
+                <div className="list-pane-actions">
+                    <button type="button" onClick={() => void addBomsToList()}>
+                        Add BOMs…
+                    </button>
+                    <button
+                        type="button"
+                        disabled={!canRemove}
+                        title="Take the selected BOM off the list; its file stays"
+                        onClick={() =>
+                            canRemove && void removeFromList(selected)
+                        }
+                    >
+                        Remove
+                    </button>
+                </div>
+                <h3>All BOMs</h3>
+                <ul className="list-items">
+                    <ListItem
+                        id={COMBINED}
+                        name="Combined"
+                        title="The rows of all BOMs, with the quantities of the same part numbers added up, for the number of devices"
+                        unsaved={false}
+                        error={undefined}
+                    />
                 </ul>
-            ) : (
-                <p className="muted">No BOMs yet.</p>
-            )}
-            <div className="list-pane-actions">
-                <button type="button" onClick={() => void addBomsToList()}>
-                    Add BOMs…
+                <button
+                    type="button"
+                    className="primary"
+                    disabled={readable === 0}
+                    onClick={() => void openUnify()}
+                >
+                    Unify part numbers…
                 </button>
                 <button
                     type="button"
-                    disabled={!canRemove}
-                    title="Take the selected BOM off the list; its file stays"
-                    onClick={() => canRemove && void removeFromList(selected)}
+                    disabled={readable === 0}
+                    title="What each BOM costs when they're ordered together"
+                    onClick={openBomCosts}
                 >
-                    Remove
+                    Cost by BOM…
                 </button>
-            </div>
-            <h3>All BOMs</h3>
-            <ul className="list-items">
-                <ListItem
-                    id={COMBINED}
-                    name="Combined"
-                    title="The rows of all BOMs, with the quantities of the same part numbers added up, for the number of devices"
-                    unsaved={false}
-                    error={undefined}
-                />
-            </ul>
-            <button
-                type="button"
-                className="primary"
-                disabled={readable === 0}
-                onClick={() => void openUnify()}
-            >
-                Unify part numbers…
-            </button>
-            <button
-                type="button"
-                disabled={readable === 0}
-                title="What each BOM costs when they're ordered together"
-                onClick={openBomCosts}
-            >
-                Cost by BOM…
-            </button>
-            <h3>History</h3>
-            {list.history ? (
-                <ul className="list-items">{item(list.history)}</ul>
-            ) : (
-                <p className="muted">No history BOM.</p>
-            )}
-            <button
-                type="button"
-                disabled={
-                    !list.history ||
-                    !checkable ||
-                    selected === COMBINED ||
-                    selected === list.history
-                }
-                title={
-                    selectedRows > 0
-                        ? `Look in the history for other part numbers of the ${selectedRows} selected ${selectedRows === 1 ? "row" : "rows"}, with their stock and prices`
-                        : "Look in the history for other part numbers of the BOM's rows, with their stock and prices; select rows to check only those"
-                }
-                onClick={checkHistory}
-            >
-                Check History…
-            </button>
-            <div className="list-pane-actions">
+                <h3>History</h3>
+                {list.history ? (
+                    <ul className="list-items">{item(list.history)}</ul>
+                ) : (
+                    <p className="muted">No history BOM.</p>
+                )}
                 <button
                     type="button"
-                    title="Use another BOM as the history of parts used before"
-                    onClick={() => void chooseHistory()}
+                    disabled={
+                        !list.history ||
+                        !checkable ||
+                        selected === COMBINED ||
+                        selected === list.history
+                    }
+                    title={
+                        selectedRows > 0
+                            ? `Look in the history for other part numbers of the ${selectedRows} selected ${selectedRows === 1 ? "row" : "rows"}, with their stock and prices`
+                            : "Look in the history for other part numbers of the BOM's rows, with their stock and prices; select rows to check only those"
+                    }
+                    onClick={checkHistory}
                 >
-                    Choose…
+                    Check History…
                 </button>
-            </div>
-        </nav>
+                <div className="list-pane-actions">
+                    <button
+                        type="button"
+                        title="Use another BOM as the history of parts used before"
+                        onClick={() => void chooseHistory()}
+                    >
+                        Choose…
+                    </button>
+                </div>
+            </nav>
+            <Splitter
+                label="BOM list"
+                width={pane.width}
+                min={MIN_PANE_WIDTH}
+                max={MAX_PANE_WIDTH}
+                onResize={pane.setWidth}
+                onReset={pane.reset}
+            />
+        </>
     );
 }

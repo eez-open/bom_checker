@@ -109,6 +109,19 @@ test("keeps BOMs in a list, with a history and a Combined BOM", async () => {
         await expect(
             pane.getByRole("button", { name: "device history" })
         ).toBeVisible();
+        // The pane is wider when its edge is dragged (#102).
+        const splitter = page.getByRole("separator", {
+            name: "Resize BOM list"
+        });
+        const before = (await pane.boundingBox())!.width;
+        const edge = (await splitter.boundingBox())!;
+        await page.mouse.move(edge.x + 2, edge.y + 100);
+        await page.mouse.down();
+        await page.mouse.move(edge.x + 102, edge.y + 100, { steps: 4 });
+        await page.mouse.up();
+        expect((await pane.boundingBox())!.width).toBeCloseTo(before + 100, 0);
+        await splitter.dblclick();
+        expect((await pane.boundingBox())!.width).toBeCloseTo(before, 0);
 
         await answerOpenDialog(app, [psu, mcu]);
         await pane.getByRole("button", { name: "Add BOMs…" }).click();
