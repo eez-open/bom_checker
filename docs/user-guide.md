@@ -24,6 +24,8 @@ EEZ BOM checker takes a bill of materials (BOM) and checks every part at DigiKey
     - `.deb`: `sudo apt install ./EEZ-BOM-checker-<version>-amd64.deb`, then start *EEZ BOM checker* from the menu.
     - AppImage: make it executable (`chmod +x EEZ-BOM-checker-<version>-x86_64.AppImage`) and run it. Nothing is installed.
 
+**Updates:** **Help → Check for Updates…**, or the button of the same name in **Help → About**, asks GitHub whether a newer version has been released. If there is one, **Open Release Page** opens its page, with the installers and what's new. Install it over the one you have; settings, credentials and BOMs stay.
+
 ## Setting up supplier access
 
 The app reads supplier data through each supplier's API (DigiKey, Mouser, TME, LCSC and Arrow), with your own API credentials. Your credentials are stored encrypted on your computer, protected by a password you choose.

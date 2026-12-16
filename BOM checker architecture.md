@@ -598,7 +598,7 @@ The `kicad-cli sch export bom --variant` alternative was rejected. It requires K
 - **Linux:** x64 AppImage (runs on Ubuntu and Mint without installing) plus a `.deb`.
 - **CI:** GitHub Actions builds Windows on `windows-latest` and Linux on `ubuntu-22.04`. Building against the older glibc lets the Linux build run on Ubuntu 22.04+ and Mint 21+. The app has no native modules, so a local Linux build on a newer Ubuntu packages the same prebuilt Electron.
 - **Native modules:** none, so no rebuilds per platform.
-- **Auto-update** is not in v1. electron-updater with GitHub Releases can add it later.
+- **Auto-update** is not in v1. electron-updater with GitHub Releases can add it later. **Check for Updates…** (Help, and the About box; #92, `main/updates.ts`) asks GitHub's API for the latest release, which leaves out drafts and pre-releases, and opens its page when it's newer.
 
 **Tests (Vitest)**
 - **Calculations:** pricing (Order Qty, breaks, MOQ/multiple), best price (including the scope's stock example), currency and Mouser price-string parsing, lifecycle mapping.

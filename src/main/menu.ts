@@ -14,7 +14,7 @@ import {
     type MenuState
 } from "../shared/ipc";
 import { SUPPLIERS } from "../shared/suppliers";
-import { showAbout } from "./about";
+import { showAbout, showUpdateCheck } from "./about";
 import { on } from "./ipc/handle";
 import { log } from "./logging";
 import { clearRecent, onRecentChange, recentDocuments } from "./recent";
@@ -364,6 +364,14 @@ export function createMenu(): Menu {
                             .catch((error: unknown) =>
                                 log.error("Can't open the user guide:", error)
                             );
+                    }
+                },
+                {
+                    label: "Check for &Updates…",
+                    click: () => {
+                        showUpdateCheck().catch((error: unknown) =>
+                            log.error("Update check failed:", error)
+                        );
                     }
                 },
                 { type: "separator" },
