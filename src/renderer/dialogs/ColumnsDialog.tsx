@@ -1,3 +1,4 @@
+import { baseCurrency } from "../../shared/currency";
 import { useState } from "react";
 import type {
     ColumnType,
@@ -72,8 +73,8 @@ export function ColumnsDialog({ onClose }: { onClose: () => void }) {
                 <p className="muted">
                     For parts no supplier above has, e.g. a display from a local
                     shop or an enclosure made to order: type the part number,
-                    unit price (EUR), stock and MOQ into the table. They count
-                    for the best price like the others.
+                    unit price ({baseCurrency()}), stock and MOQ into the table.
+                    They count for the best price like the others.
                 </p>
                 {project.manualSuppliers.length > 0 && (
                     <ul className="custom-columns">

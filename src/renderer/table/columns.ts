@@ -1,3 +1,4 @@
+import { baseCurrency } from "../../shared/currency";
 import type {
     CellClassParams,
     ColDef,
@@ -30,7 +31,6 @@ import { manualSuppliersWithPrices } from "../../shared/project-ops";
 import { duplicateReferences, quantityMismatch } from "../../shared/references";
 import {
     anyInStock,
-    BASE_CURRENCY,
     bestSupplier,
     hasSupplierData,
     manualLine,
@@ -192,8 +192,8 @@ function formatTotal(params: { value: unknown; context: unknown }): string {
 /** The Total price columns' header tooltip. */
 function totalTooltip(name: string, buildQuantity: number): string {
     return buildQuantity > 1
-        ? `${name}_Total price (${BASE_CURRENCY}); in parentheses, per unit (÷ ${buildQuantity})`
-        : `${name}_Total price (${BASE_CURRENCY})`;
+        ? `${name}_Total price (${baseCurrency()}); in parentheses, per unit (÷ ${buildQuantity})`
+        : `${name}_Total price (${baseCurrency()})`;
 }
 
 function formatQuantity(params: { value: unknown; context: unknown }): string {
@@ -417,11 +417,11 @@ function dataColumns(
                     const priced = suppliers[supplier]?.priced ?? 0;
                     return priced === rows
                         ? `Sum of ${name}'s total prices, for all ${rows} rows.`
-                        : `Sum of ${name}'s total prices, for ${priced} of ${rows} rows; the others have no price in ${BASE_CURRENCY}.`;
+                        : `Sum of ${name}'s total prices, for ${priced} of ${rows} rows; the others have no price in ${baseCurrency()}.`;
                 }
                 const line = lineOf(params, supplier);
                 return line?.offer && !line.inBaseCurrency
-                    ? `Prices are in ${line.offer.currency || "a currency the supplier didn't name"}; totals are only calculated in ${BASE_CURRENCY}.`
+                    ? `Prices are in ${line.offer.currency || "a currency the supplier didn't name"}; totals are only calculated in ${baseCurrency()}.`
                     : undefined;
             }
         }),
@@ -541,7 +541,7 @@ function bestColumns(project: Project): ColGroupDef<BomRow> {
                         case NONE_IN_STOCK:
                             return "No supplier has any of it in stock.";
                         case NO_BEST_PRICE:
-                            return "Suppliers have some in stock, but none can sell it at a price in EUR yet: an item still to choose, less than their minimum order quantity, without a price, at a price in another currency, or not orderable.";
+                            return `Suppliers have some in stock, but none can sell it at a price in ${baseCurrency()} yet: an item still to choose, less than their minimum order quantity, without a price, at a price in another currency, or not orderable.`;
                         default:
                             return undefined;
                     }
@@ -567,7 +567,7 @@ function bestColumns(project: Project): ColGroupDef<BomRow> {
                         ? priceBreakTooltip(
                               choice.line,
                               choice.cheaper,
-                              BASE_CURRENCY,
+                              baseCurrency(),
                               numbers(params),
                               choice.cheaper &&
                                   choice.cheaper.supplier !== choice.supplier
@@ -611,7 +611,8 @@ function bestColumns(project: Project): ColGroupDef<BomRow> {
 }
 
 /**
- * A supplier without an API (#20): its part number, unit price (EUR),
+ * A supplier without an API (#20): its part number, unit price (in the
+ * base currency, #93),
  * stock and MOQ are typed in; order quantity, total and availability are
  * calculated as for the others.
  */
@@ -675,7 +676,7 @@ function manualColumns(
                 type: "rightAligned",
                 cellDataType: "number",
                 initialWidth: 110,
-                headerTooltip: `${name}_Unit price in ${BASE_CURRENCY} (typed in, with up to ${MAX_MANUAL_PRICE_BREAKS} lower prices for larger quantities)`,
+                headerTooltip: `${name}_Unit price in ${baseCurrency()} (typed in, with up to ${MAX_MANUAL_PRICE_BREAKS} lower prices for larger quantities)`,
                 valueGetter: params =>
                     params.node?.rowPinned
                         ? null
@@ -704,9 +705,9 @@ function manualColumns(
                     return [
                         ...manualPriceBreaks(offer).map(
                             b =>
-                                `${quantity(b.qty)}+: ${price(b.unitPrice)} ${BASE_CURRENCY}`
+                                `${quantity(b.qty)}+: ${price(b.unitPrice)} ${baseCurrency()}`
                         ),
-                        `For ${quantity(line.orderQty)} pcs: ${price(line.unitPrice ?? 0)} ${BASE_CURRENCY} each.`
+                        `For ${quantity(line.orderQty)} pcs: ${price(line.unitPrice ?? 0)} ${baseCurrency()} each.`
                     ].join("\n");
                 }
             }),
@@ -757,7 +758,7 @@ function manualColumns(
                             priceBreakTooltip(
                                 line,
                                 line.cheaper,
-                                BASE_CURRENCY,
+                                baseCurrency(),
                                 numbers(params)
                             )) ??
                         (params.data?.manual?.[id]?.oneTime &&

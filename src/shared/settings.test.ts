@@ -14,6 +14,7 @@ describe("settings", () => {
         const settings = defaultSettings();
         expect(settings.general.supplierOrder).toEqual([...SUPPLIER_IDS]);
         expect(settings.general.decimalSeparator).toBe("system");
+        expect(settings.general.currency).toBe("EUR");
         // Arrow's inventory sources share Arrow's settings (#62).
         expect(settings.suppliers.arrow).toMatchObject({
             sources: "EUROPE",
@@ -58,6 +59,16 @@ describe("settings", () => {
             normalizeSettings({ general: { decimalSeparator: "comma" } })
                 .general.decimalSeparator
         ).toBe("comma");
+        // Any currency DigiKey has (#93).
+        expect(
+            normalizeSettings({ general: { currency: "GBP" } }).general.currency
+        ).toBe("GBP");
+        expect(
+            normalizeSettings({ general: { currency: "XYZ" } }).general.currency
+        ).toBe("EUR");
+        expect(
+            normalizeSupplierConfig("digikey", { site: "UK", currency: "GBP" })
+        ).toMatchObject({ site: "UK", currency: "GBP" });
         expect(settings.suppliers.digikey.site).toBe("DE");
         expect(settings.suppliers.digikey.perDay).toBe(1000);
         expect(settings.suppliers.digikey).not.toHaveProperty("clientSecret");

@@ -58,7 +58,8 @@ export type ManualField =
  *  up to this many more (#51). */
 export const MAX_MANUAL_PRICE_BREAKS = 3;
 
-/** One row's data for a supplier without an API. Prices are in EUR; no
+/** One row's data for a supplier without an API. Prices are in the base
+ *  currency (EUR unless Settings → General has another, #93); no
  *  stock means it's always available, e.g. made to order. */
 export interface ManualOffer {
     partNumber?: string;

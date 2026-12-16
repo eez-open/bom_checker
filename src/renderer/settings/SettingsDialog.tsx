@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CURRENCIES, isCurrencyCode } from "../../shared/currency";
 import type { SecretStatus, VaultState } from "../../shared/ipc";
 import {
     DECIMAL_SEPARATORS,
@@ -161,6 +162,30 @@ function GeneralPanel({
                     </li>
                 ))}
             </ol>
+            <h3 className="section-gap">Currency</h3>
+            <select
+                aria-label="Currency"
+                value={settings.general.currency}
+                onChange={event => {
+                    const currency = event.target.value;
+                    if (isCurrencyCode(currency)) {
+                        void save({ ...settings.general, currency });
+                    }
+                }}
+            >
+                {CURRENCIES.map(([code, name]) => (
+                    <option key={code} value={code}>
+                        {code} ({name})
+                    </option>
+                ))}
+            </select>
+            <p className="muted">
+                Totals and the best price are in this currency. Prices
+                aren&apos;t converted: choose it as the Currency of every
+                supplier that has one (Suppliers tab), since prices in another
+                currency are left out. Mouser answers in the currency of the
+                account its API key belongs to.
+            </p>
             <h3 className="section-gap">Numbers</h3>
             <div
                 role="radiogroup"

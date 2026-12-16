@@ -173,6 +173,29 @@ test("calculates order quantities, prices and the best supplier", async () => {
             "Best price total: 31.72 EUR"
         );
         await expect(bestHeader).not.toHaveClass(/group-header-warning/);
+
+        // Totals in another currency (#93) leave out the prices in EUR.
+        const chooseCurrency = async (currency: string) => {
+            await page.getByRole("button", { name: "Settings…" }).click();
+            const settings = page.getByRole("dialog", { name: "Settings" });
+            await settings.getByLabel("Currency").selectOption(currency);
+            await expect(settings.getByLabel("Currency")).toHaveValue(currency);
+            await settings.getByRole("button", { name: "Close" }).click();
+        };
+        await chooseCurrency("GBP");
+        await expect(
+            page
+                .getByRole("alert")
+                .filter({ hasText: "DigiKey prices are in EUR." })
+        ).toContainText(
+            "only calculated in GBP, so these prices are left out. If DigiKey can return GBP, set it in Settings and collect again. To have totals in EUR instead, choose it in Settings → General → Currency."
+        );
+        await expect(cell(page, R1, "best:totalPrice")).toHaveText("");
+        await chooseCurrency("EUR");
+        await expect(page.getByRole("alert")).toHaveCount(0);
+        await expect(page.getByTestId("bom-total")).toHaveText(
+            "Best price total: 31.72 EUR"
+        );
         await expect(cell(page, TOTAL, "data:digikey:totalPrice")).toHaveText(
             "24.80"
         );

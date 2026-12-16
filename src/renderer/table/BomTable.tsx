@@ -32,6 +32,7 @@ import {
 } from "../../shared/project-ops";
 import type { Numbers } from "../../shared/numbers";
 import { duplicateReferences } from "../../shared/references";
+import { useBaseCurrency } from "../store/settings";
 import type { TableGroup } from "../store/ui";
 import { copyToClipboard } from "../commands";
 import { buildColumns, TOTALS_ROW_ID } from "./columns";
@@ -115,6 +116,8 @@ export function BomTable({
     onEditError
 }: BomTableProps) {
     const apiRef = useRef<GridApi<BomRow> | null>(null);
+    // Prices are calculated in it (#93): everything is again when it changes.
+    const currency = useBaseCurrency();
     // Cells read collected data and the supplier preference through the
     // grid context, which stays the same object; changes are shown by
     // refreshing the cells.
@@ -145,7 +148,9 @@ export function BomTable({
             ),
             best: bomTotals(shown, preference)
         }),
-        [shown, preference]
+        // bomTotals and the others use the currency.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [shown, preference, currency]
     );
     const totalsRef = useRef(totals);
     const rows = useRef(project.rows);
@@ -203,7 +208,13 @@ export function BomTable({
         buildQuantity.current = project.buildQuantity;
         numbersRef.current = numbers;
         apiRef.current?.refreshCells({ force: true });
-    }, [project.collected, preference, project.buildQuantity, numbers]);
+    }, [
+        project.collected,
+        preference,
+        project.buildQuantity,
+        numbers,
+        currency
+    ]);
 
     // With a build quantity, totals show the price per unit as well: make
     // the Total price columns wide enough for it.
@@ -258,7 +269,7 @@ export function BomTable({
             ),
         // Columns change only when suppliers, custom columns, the
         // suppliers with data, their collection times, the build quantity
-        // (Total Qty) or the hidden groups do.
+        // (Total Qty), the hidden groups or the currency (headers) do.
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [
             project.suppliers,
@@ -269,7 +280,8 @@ export function BomTable({
             project.manualSuppliers,
             manualPriced,
             hidden,
-            readOnly
+            readOnly,
+            currency
         ]
     );
 
@@ -311,7 +323,7 @@ export function BomTable({
         if (wasFiltering || rowView !== "all") {
             apiRef.current?.onFilterChanged();
         }
-    }, [project, preference, rowView]);
+    }, [project, preference, rowView, currency]);
 
     /** Which rows the filters let through, for the Total row and the
      *  count above the table. */

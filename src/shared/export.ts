@@ -1,3 +1,4 @@
+import { baseCurrency } from "./currency";
 // What an export contains ("BOM checker architecture.md", 11): which
 // columns and rows, built from the same calculations as the table. Main
 // turns the sheets into an .xlsx, .ods or .csv file.
@@ -16,7 +17,6 @@ import type { Numbers } from "./numbers";
 import { isPartNumberDefined } from "./part-number";
 import { suppliersWithData } from "./project-ops";
 import {
-    BASE_CURRENCY,
     bestSupplier,
     manualLine,
     manualPriceBreaks,
@@ -204,7 +204,7 @@ function columns(
             return null;
         }
         // Prices in another currency are written as text, so they can't be
-        // mistaken for EUR.
+        // mistaken for the base currency.
         return l.inBaseCurrency
             ? l.unitPrice
             : `${numbers.price(l.unitPrice)} ${l.offer.currency}`;
@@ -577,7 +577,7 @@ export function buildInfoSheet(
         [],
         [
             "Prices",
-            `In ${BASE_CURRENCY}. Order Qty is Qty × build quantity, raised to the MOQ and rounded up to the order multiple; the unit price is the price break for that quantity.`
+            `In ${baseCurrency()}. Order Qty is Qty × build quantity, raised to the MOQ and rounded up to the order multiple; the unit price is the price break for that quantity.`
         ],
         [
             "Best price",
@@ -601,7 +601,7 @@ export function buildInfoSheet(
         ]);
         if (selection.suppliers.includes(supplier)) {
             rows.push([
-                `${name}_Total price (${BASE_CURRENCY})`,
+                `${name}_Total price (${baseCurrency()})`,
                 sum(`${name}_Total price`)
             ]);
         }
@@ -609,19 +609,19 @@ export function buildInfoSheet(
     if (selection.manual && !selection.partNumbersOnly) {
         for (const { name } of project.manualSuppliers) {
             rows.push([
-                `${name}_Total price (${BASE_CURRENCY})`,
+                `${name}_Total price (${baseCurrency()})`,
                 sum(`${name}_Total price`)
             ]);
         }
     }
     if (selection.best) {
         rows.push([
-            `Best price total (${BASE_CURRENCY})`,
+            `Best price total (${baseCurrency()})`,
             sum("Best_Total price")
         ]);
         if (project.buildQuantity > 1) {
             rows.push([
-                `Best price total per unit (${BASE_CURRENCY})`,
+                `Best price total per unit (${baseCurrency()})`,
                 sum("Best_Total price") / project.buildQuantity
             ]);
         }

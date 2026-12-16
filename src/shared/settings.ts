@@ -1,5 +1,10 @@
 // App settings that aren't secret (settings.json). Secrets are in the vault.
 
+import {
+    DEFAULT_CURRENCY,
+    isCurrencyCode,
+    type CurrencyCode
+} from "./currency";
 import { exportPresetSchema, type ExportPreset } from "./export";
 import { SUPPLIER_IDS, type SupplierId } from "./model";
 import { DECIMAL_SEPARATORS, type DecimalSeparator } from "./numbers";
@@ -20,6 +25,8 @@ export interface GeneralSettings {
     exportPresets: ExportPreset[];
     /** How numbers are shown and written to CSV files (#37). */
     decimalSeparator: DecimalSeparator;
+    /** Prices are compared and added up in this currency (#93). */
+    currency: CurrencyCode;
 }
 
 export interface AppSettings {
@@ -54,7 +61,10 @@ export function normalizeSettings(raw: unknown): AppSettings {
                 general.decimalSeparator as DecimalSeparator
             )
                 ? (general.decimalSeparator as DecimalSeparator)
-                : "system"
+                : "system",
+            currency: isCurrencyCode(general.currency)
+                ? general.currency
+                : DEFAULT_CURRENCY
         },
         suppliers: Object.fromEntries(
             ACCOUNT_IDS.map(id => [

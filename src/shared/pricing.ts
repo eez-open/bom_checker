@@ -14,10 +14,8 @@ import {
     type SupplierId,
     type SupplierOffer
 } from "./model";
+import { baseCurrency } from "./currency";
 import { hasAlternatives, isPartNumberDefined } from "./part-number";
-
-/** All totals and best-price comparisons are in this currency. */
-export const BASE_CURRENCY = "EUR";
 
 export type Availability =
     | { kind: "in-stock" }
@@ -186,7 +184,7 @@ function lineFor(
     // supplier names no currency for it (#84: Mouser takes it from the
     // prices).
     const inBaseCurrency =
-        offer.currency === BASE_CURRENCY || offer.priceBreaks.length === 0;
+        offer.currency === baseCurrency() || offer.priceBreaks.length === 0;
     const availability = availabilityOf(offer, orderQty);
     const line: SupplierLine = {
         result,
@@ -233,7 +231,8 @@ export function manualPriceBreaks(
 
 /**
  * The line of a supplier without an API (#20), from what was typed: the
- * unit price in EUR with its price breaks (#51), the MOQ and the stock,
+ * unit price in the base currency with its price breaks (#51), the MOQ
+ * and the stock,
  * where no stock means always available (e.g. made to order). A one-time
  * item (#53) isn't multiplied by the build quantity. Null when nothing was
  * typed.
@@ -257,7 +256,7 @@ export function manualLine(
         orderMultiple: 1,
         priceBreaks: manualPriceBreaks(entry),
         priceKind: "unknown",
-        currency: BASE_CURRENCY,
+        currency: baseCurrency(),
         lifecycle: null,
         lifecycleRaw: null,
         rohs: null

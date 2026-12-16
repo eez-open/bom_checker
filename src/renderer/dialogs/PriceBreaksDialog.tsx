@@ -1,6 +1,6 @@
+import { baseCurrency } from "../../shared/currency";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { breakOffers, setBuyToBreak } from "../../shared/price-breaks";
-import { BASE_CURRENCY } from "../../shared/pricing";
 import { supplierName } from "../../shared/suppliers";
 import { setBuyToBreakInList } from "../list-commands";
 import { useDocument } from "../store/document";
@@ -101,7 +101,7 @@ export function PriceBreaksDialog({
                         <span className="modal-footer-info" role="status">
                             {chosen.size === 0
                                 ? "No row is ordered up to a price break"
-                                : `${chosen.size} ${chosen.size === 1 ? "row" : "rows"} ordered up to a price break: ${money(saving)} ${BASE_CURRENCY} less`}
+                                : `${chosen.size} ${chosen.size === 1 ? "row" : "rows"} ordered up to a price break: ${money(saving)} ${baseCurrency()} less`}
                         </span>
                     )}
                     <button type="button" onClick={onClose}>
@@ -169,20 +169,20 @@ export function PriceBreaksDialog({
                                     Up to the price break
                                 </th>
                                 <th rowSpan={2} className="number group-start">
-                                    Saves ({BASE_CURRENCY})
+                                    Saves ({baseCurrency()})
                                 </th>
                             </tr>
                             <tr>
                                 <th className="group-start">Supplier</th>
                                 <th className="number">Order qty</th>
                                 <th className="number">
-                                    Total ({BASE_CURRENCY})
+                                    Total ({baseCurrency()})
                                 </th>
                                 <th className="group-start">Supplier</th>
                                 <th className="number">Order qty</th>
                                 <th className="number">Unit price</th>
                                 <th className="number">
-                                    Total ({BASE_CURRENCY})
+                                    Total ({baseCurrency()})
                                 </th>
                             </tr>
                         </thead>

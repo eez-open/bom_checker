@@ -1,3 +1,4 @@
+import { baseCurrency } from "../shared/currency";
 // The cost charts, of the most expensive parts (#28) and of a list's BOMs
 // (#54): colours, the ring's geometry, and the picture that is copied or
 // saved as PNG.
@@ -5,7 +6,6 @@
 import type { CostItem } from "../shared/cost-breakdown";
 import { stockWarnings } from "../shared/line-text";
 import type { Numbers } from "../shared/numbers";
-import { BASE_CURRENCY } from "../shared/pricing";
 import { WARNING_SIGN } from "./icons";
 
 /**
@@ -237,7 +237,7 @@ export function chartPicture(
         text(
             ring.cx,
             ring.cy + 18,
-            `${BASE_CURRENCY} total`,
+            `${baseCurrency()} total`,
             'font-size="12" fill="#59636e" text-anchor="middle"'
         )
     );
@@ -259,13 +259,13 @@ export function chartPicture(
         text(
             columns.total,
             top,
-            `Total (${BASE_CURRENCY})`,
+            `Total (${baseCurrency()})`,
             `${header} text-anchor="end"`
         ),
         text(
             columns.unitPrice,
             top,
-            `Unit price (${BASE_CURRENCY})`,
+            `Unit price (${baseCurrency()})`,
             `${header} text-anchor="end"`
         ),
         text(columns.share, top, "Share", `${header} text-anchor="end"`)

@@ -5,6 +5,7 @@
 // Settings belong to an account: each supplier's own, except that Arrow's
 // inventory sources ("Arrow (EUROPE)", …) share Arrow's (#62).
 
+import { CURRENCIES, currencyLabel } from "./currency";
 import { SUPPLIER_IDS, type SupplierId } from "./model";
 
 /** What has settings and credentials. */
@@ -114,26 +115,62 @@ function rateLimitFields(defaults: {
     ];
 }
 
+/** Every `X-DIGIKEY-Locale-Site` of DigiKey's Product Information API v4
+ *  (#93), by country name. */
 const DIGIKEY_SITES = [
+    ["AU", "Australia"],
     ["AT", "Austria"],
     ["BE", "Belgium"],
-    ["DE", "Germany"],
+    ["BR", "Brazil"],
+    ["BG", "Bulgaria"],
+    ["CA", "Canada"],
+    ["CN", "China"],
+    ["CZ", "Czech Republic"],
+    ["DK", "Denmark"],
     ["EE", "Estonia"],
-    ["ES", "Spain"],
     ["FI", "Finland"],
     ["FR", "France"],
+    ["DE", "Germany"],
     ["GR", "Greece"],
+    ["HK", "Hong Kong"],
+    ["HU", "Hungary"],
+    ["IN", "India"],
     ["IE", "Ireland"],
+    ["IL", "Israel"],
     ["IT", "Italy"],
+    ["JP", "Japan"],
+    ["LV", "Latvia"],
     ["LT", "Lithuania"],
     ["LU", "Luxembourg"],
-    ["LV", "Latvia"],
+    ["MY", "Malaysia"],
+    ["MX", "Mexico"],
     ["NL", "Netherlands"],
+    ["NZ", "New Zealand"],
+    ["NO", "Norway"],
+    ["PH", "Philippines"],
+    ["PL", "Poland"],
     ["PT", "Portugal"],
-    ["SI", "Slovenia"],
+    ["RO", "Romania"],
+    ["SG", "Singapore"],
     ["SK", "Slovakia"],
-    ["US", "United States"]
+    ["SI", "Slovenia"],
+    ["ZA", "South Africa"],
+    ["KR", "South Korea"],
+    ["ES", "Spain"],
+    ["SE", "Sweden"],
+    ["CH", "Switzerland"],
+    ["TW", "Taiwan"],
+    ["TH", "Thailand"],
+    ["UK", "United Kingdom"],
+    ["US", "United States"],
+    ["VN", "Vietnam"]
 ].map(([value, label]) => ({ value: value!, label: `${label} (${value})` }));
+
+/** Every `X-DIGIKEY-Locale-Currency` (#93). */
+const DIGIKEY_CURRENCIES = CURRENCIES.map(([code]) => ({
+    value: code,
+    label: currencyLabel(code)
+}));
 
 export const SUPPLIER_SETTINGS: Record<AccountId, SupplierSettingsInfo> = {
     digikey: {
@@ -165,7 +202,7 @@ export const SUPPLIER_SETTINGS: Record<AccountId, SupplierSettingsInfo> = {
                 group: "options",
                 default: "SI",
                 options: DIGIKEY_SITES,
-                help: "Croatia isn't a DigiKey site; a eurozone site returns EUR prices."
+                help: "The DigiKey site of your country. Croatia isn't one; Slovenia returns EUR prices."
             },
             {
                 key: "currency",
@@ -173,10 +210,10 @@ export const SUPPLIER_SETTINGS: Record<AccountId, SupplierSettingsInfo> = {
                 kind: "select",
                 group: "options",
                 default: "EUR",
-                options: [
-                    { value: "EUR", label: "EUR" },
-                    { value: "USD", label: "USD" }
-                ]
+                options: DIGIKEY_CURRENCIES,
+                help:
+                    "Choose the one of Settings → General, which totals and the best price are in. " +
+                    "A site that doesn't sell in it answers in its own, e.g. the US site in USD."
             },
             {
                 key: "environment",

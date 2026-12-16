@@ -1,3 +1,4 @@
+import { baseCurrency } from "../../shared/currency";
 import { useMemo, useState } from "react";
 import { createStore, useStore } from "zustand";
 import {
@@ -13,7 +14,6 @@ import {
     type Project,
     type SupplierId
 } from "../../shared/model";
-import { BASE_CURRENCY } from "../../shared/pricing";
 import { createProject, createRow } from "../../shared/project-ops";
 import { SUPPLIERS } from "../../shared/suppliers";
 import {
@@ -517,7 +517,7 @@ function GroupSection({
                             <th className="number">Stock</th>
                             <th className="number">Order qty</th>
                             <th className="number">Unit price</th>
-                            <th className="number">Total ({BASE_CURRENCY})</th>
+                            <th className="number">Total ({baseCurrency()})</th>
                             <th>Used in</th>
                         </tr>
                     </thead>

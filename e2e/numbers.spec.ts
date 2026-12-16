@@ -82,6 +82,15 @@ test("shows numbers as the region does, or as chosen (#37)", async () => {
         await expect(page.getByTestId("bom-total")).toHaveText(
             "Best price total: 3,703.50 EUR"
         );
+
+        // Typed prices are in the currency chosen in Settings (#93).
+        await page.getByRole("button", { name: "Settings…" }).click();
+        await settings.getByLabel("Currency").selectOption("GBP");
+        await expect(settings.getByLabel("Currency")).toHaveValue("GBP");
+        await settings.getByRole("button", { name: "Close" }).click();
+        await expect(page.getByTestId("bom-total")).toHaveText(
+            "Best price total: 3,703.50 GBP"
+        );
     } finally {
         await closeApp(app);
     }

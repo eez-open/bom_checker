@@ -1,3 +1,4 @@
+import { baseCurrency } from "./currency";
 // Texts for calculated values, shared by the table and exports so both
 // say the same thing.
 
@@ -5,7 +6,6 @@ import { LIFECYCLE_LABELS } from "./lifecycle";
 import type { SupplierOffer } from "./model";
 import type { Numbers } from "./numbers";
 import {
-    BASE_CURRENCY,
     type BestChoice,
     type BomTotals,
     type CheaperBreak,
@@ -56,7 +56,7 @@ export function priceBreaksText(
     { cheaper, saving }: Pick<BomTotals, "cheaper" | "saving">,
     numbers: Numbers
 ): string {
-    return `${cheaper === 1 ? "1 row costs" : `${cheaper} rows cost`} less when more is ordered, up to a price break: ${numbers.money(saving)} ${BASE_CURRENCY} less in all. Click to choose which to order so.`;
+    return `${cheaper === 1 ? "1 row costs" : `${cheaper} rows cost`} less when more is ordered, up to a price break: ${numbers.money(saving)} ${baseCurrency()} less in all. Click to choose which to order so.`;
 }
 
 /**

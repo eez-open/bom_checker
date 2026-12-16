@@ -1,3 +1,4 @@
+import { baseCurrency } from "../../shared/currency";
 import { useGridCellEditor, type CustomCellEditorProps } from "ag-grid-react";
 import {
     useEffect,
@@ -12,7 +13,7 @@ import {
     type PriceBreakText
 } from "../../shared/manual-prices";
 import type { BomRow } from "../../shared/model";
-import { BASE_CURRENCY, manualPriceBreaks } from "../../shared/pricing";
+import { manualPriceBreaks } from "../../shared/pricing";
 import type { TableContext } from "./PartNumberCell";
 
 /** A key that types a character, which then starts the first price. */
@@ -119,7 +120,7 @@ export function PriceBreaksEditor(
                 <thead>
                     <tr>
                         <th>From qty</th>
-                        <th>Unit price ({BASE_CURRENCY})</th>
+                        <th>Unit price ({baseCurrency()})</th>
                     </tr>
                 </thead>
                 <tbody>

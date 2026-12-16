@@ -15,7 +15,7 @@ Based on: `BOM checker project scope.md`, the clarifications in section 2, and r
 | Storage | One BOM = one project file (`.eezbom`, JSON). App settings and the encrypted credential vault live in the user's app-data folder. No database |
 | Calculated columns | Order Qty, Unit price, Total price, Availability and Best price are **calculated, not stored**, so changing Qty updates them instantly without collecting again |
 | Security | Credentials encrypted with AES-256-GCM using a key derived from the user's password (scrypt). Unlocked once per session |
-| Currency | Every supplier is asked for EUR. The currency of each response is checked; prices in any other currency are flagged, not converted |
+| Currency | Every supplier is asked for one currency: EUR, or another chosen in Settings → General (#93). The currency of each response is checked; prices in any other currency are flagged, not converted |
 | KiCad | Built-in KiCad 10 schematic parser with variant selection. No KiCad installation needed |
 | Export | `.xlsx` and `.ods` formatted as the users' template has it (#50), written by our own module; `.csv` through SheetJS; saved column and row filters |
 | Maintainability | Mainstream libraries and as few of them as possible. Each replaceable library sits behind one module. Supplier and KiCad format changes stay inside one folder each, with recorded-response tests. CI and automated dependency updates from day one |
@@ -268,6 +268,8 @@ Each supplier's status is mapped to one normalised value. The supplier's own tex
 **RoHS** is shown as the supplier's text, with case variants normalised ("RoHS3 Compliant", "ROHS3 Compliant" → one value). **TME does not return RoHS** in either API version, so `TME_RoHS` stays blank.
 
 ### 5.5 Currency
+
+**Base currency (#93).** Totals and the best price are in EUR unless **Settings → General → Currency** chooses another of DigiKey's 26 (`shared/currency.ts`). Nothing is converted: the rules below apply with that currency in place of EUR. The renderer sets it with `setBaseCurrency` whenever settings load or change, and the calculations read `baseCurrency()`, so they needn't pass it around; the table and the status bar list the setting (`useBaseCurrency`) among their dependencies, so they calculate again when it changes. Typed prices of suppliers without an API are in it. DigiKey offers all of its API's sites and currencies; the banner for prices in another currency also suggests choosing that one as the base currency.
 
 All three suppliers can return EUR, so v1 has **no exchange-rate setting**:
 

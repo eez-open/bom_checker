@@ -40,7 +40,7 @@ Saved credentials appear as *Saved*. The eye button next to one shows it, and th
 
 - Sign in at [developer.digikey.com](https://developer.digikey.com/), create an organization and a **production** app, and subscribe it to **Product Information v4**. Copy the app's **Client ID** and **Client secret**.
 - **Account number**: your DigiKey customer account number, so DigiKey returns your own prices.
-- **Site** and **Currency**: Croatia isn't a DigiKey site; a eurozone site (default: Slovenia) with EUR returns prices in EUR. DigiKey allows 1,000 requests per day per app, one part per request.
+- **Site** and **Currency**: every site and currency of DigiKey's API can be chosen. Choose your country's site and the currency of **Settings → General → Currency**. Croatia isn't a DigiKey site; Slovenia (the default) with EUR returns prices in EUR. A site that doesn't sell in the chosen currency answers in its own, e.g. the US site in USD. DigiKey allows 1,000 requests per day per app, one part per request.
 
 ### Mouser
 
@@ -149,7 +149,7 @@ Importing again (for example after changing the schematic) keeps the supplier da
 Some parts don't come from DigiKey, Mouser, TME or LCSC: a TFT display from a specialist shop, a metal enclosure, cardboard shipping boxes. In **Columns…**, under *Suppliers without an API*, add such a supplier by name. It gets a column group in the table where you type, for each row:
 
 - **part number** (optional, for your reference);
-- **Unit price** in EUR, with up to three lower prices for larger quantities (see below);
+- **Unit price** in the currency of Settings → General (EUR at first), with up to three lower prices for larger quantities (see below);
 - **Stock Qty**: how many it has; leave it empty if it's always available, e.g. made to order;
 - **MOQ**: the smallest quantity it sells (1 if empty);
 - **One-time**: tick it for a one-time cost, such as a stencil or tooling. Its Qty isn't multiplied by Build qty, nor, in a BOM list's Combined BOM, by how many of the BOM a device has.
@@ -210,14 +210,14 @@ To hide all columns of a supplier, or the Best price columns, uncheck them under
 | Manufacturer, Stock Qty, MOQ | As reported by the supplier. |
 | Order Qty | What you need to buy: Qty (× build quantity), raised to the MOQ and rounded up to the order multiple. Example: Qty 3 with MOQ 10 → 10. **Blue** when more would cost less in total, **green** when the quantity was raised to a price break; both with an ⓘ icon to click (see *Cheaper price breaks* below). |
 | Unit price | The price break that applies to the Order Qty; highlighted if the quantity is below the first break. Hover to see whether it's your account's price. |
-| Total price | Unit price × Order Qty, in EUR. |
+| Total price | Unit price × Order Qty, in the currency of Settings → General (EUR at first). |
 | Availability | In stock, Partial (with the quantity in stock), Out of stock, or Not orderable. DigiKey keeps stock per packaging: when another packaging of the same product has stock, e.g. a box when cut tape is out of stock, hovering shows its part number, stock and MOQ. |
 | Status | Active; **amber** for new, NRND, last time buy and special order; **red** for obsolete and not orderable. |
 | RoHS | As reported (TME doesn't report it). |
 
 **Best price** (shown when two or more suppliers have data): the supplier with the lowest total price that has the whole order quantity in stock. Equal totals go to your preferred supplier (*Settings → General*).
 
-When no supplier has the whole quantity, the best price is at the supplier with the most in stock, e.g. *DigiKey (Partial: 44)* in amber, and its Order Qty, Unit price and Total price are for what it has: its stock, rounded down to its order multiple, at the price break for that quantity. Equal stock goes to the lower price. A supplier whose stock is below its MOQ can't sell any, so it doesn't count. *None in stock* means no supplier has any; *No best price* means some have stock, but none can sell it at a price in EUR yet (an item still to choose, less than their MOQ, without a price, at a price in another currency, or not orderable).
+When no supplier has the whole quantity, the best price is at the supplier with the most in stock, e.g. *DigiKey (Partial: 44)* in amber, and its Order Qty, Unit price and Total price are for what it has: its stock, rounded down to its order multiple, at the price break for that quantity. Equal stock goes to the lower price. A supplier whose stock is below its MOQ can't sell any, so it doesn't count. *None in stock* means no supplier has any; *No best price* means some have stock, but none can sell it at a price in the chosen currency yet (an item still to choose, less than their MOQ, without a price, at a price in another currency, or not orderable).
 
 The best-price total includes partial rows for what's in stock and leaves out rows without a best price. Then the Best price header turns red with a warning sign, and its tooltip says how many rows of each kind there are. The status bar shows the best-price total of the BOM, and the same counts.
 
@@ -235,7 +235,7 @@ The **Total** row at the top adds up each *Total price* column, for every suppli
 
 **Several items match:** for example, a DigiKey part comes as cut tape and as a reel. Pick one in the list that the supplier's *Availability* column shows instead of a status; each entry has the item's part number, packaging, stock, MOQ and first price. For a side-by-side comparison, choose *Compare the items…* or click the **?** badge. The chosen item's part number replaces the old one in every row that used it, its data is shown at once, and Ctrl+Z undoes the choice.
 
-Prices are compared in EUR. If a supplier returns another currency, a yellow bar says so; those prices aren't included in totals and the best price.
+Prices are compared in EUR, or in the currency chosen in **Settings → General → Currency**: any of the 26 that DigiKey offers, e.g. GBP or USD. Prices aren't converted, so set each supplier that has a **Currency** setting to the same one; Mouser answers in the currency of its account. If a supplier returns another currency, a yellow bar says so; those prices aren't included in totals and the best price. The prices typed for suppliers without an API count as being in the chosen currency.
 
 **Numbers** look as in the system's regional settings, e.g. *1.234,56* where decimals follow a comma. **Settings → General → Numbers** can choose a decimal point (*1,234.56*) or a decimal comma (*1.234,56*) instead. When typing a number in a cell, either "." or "," works before the decimals.
 

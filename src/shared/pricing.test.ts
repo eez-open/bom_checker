@@ -18,6 +18,7 @@ import {
     supplierLine,
     supplierTotal
 } from "./pricing";
+import { setBaseCurrency } from "./currency";
 import { addRow, createProject, createRow } from "./project-ops";
 
 const AT = "2026-10-26T10:00:00Z";
@@ -177,6 +178,39 @@ describe("supplier line", () => {
             total: null
         });
         expect(foreignCurrencies(project)).toEqual({ digikey: ["USD"] });
+    });
+
+    it("compares prices in the currency chosen in Settings (#93)", () => {
+        const project = setup(2, {
+            digikey: found({ currency: "GBP" }),
+            mouser: found({ currency: "EUR" })
+        });
+        const line = (supplier: SupplierId) =>
+            supplierLine(project.rows[0]!, supplier, project.collected, 1);
+        setBaseCurrency("GBP");
+        try {
+            expect(line("digikey")).toMatchObject({
+                inBaseCurrency: true,
+                total: 2
+            });
+            expect(line("mouser")).toMatchObject({
+                inBaseCurrency: false,
+                total: null
+            });
+            expect(foreignCurrencies(project)).toEqual({ mouser: ["EUR"] });
+            expect(
+                bestSupplier(
+                    project.rows[0]!,
+                    project.collected,
+                    project.suppliers,
+                    [],
+                    1
+                )?.supplier
+            ).toBe("digikey");
+        } finally {
+            setBaseCurrency("EUR");
+        }
+        expect(line("digikey")?.total).toBeNull();
     });
 
     it("doesn't count an offer without prices as another currency (#84)", () => {

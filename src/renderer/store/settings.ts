@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { setBaseCurrency } from "../../shared/currency";
 import { numberLocale, numbersFor, type Numbers } from "../../shared/numbers";
 import { defaultSettings, type AppSettings } from "../../shared/settings";
 
@@ -13,7 +14,15 @@ export const useAppSettings = create<{
 }));
 
 export function setAppSettings(settings: AppSettings): void {
+    // Before the components that calculate prices render again (#93).
+    setBaseCurrency(settings.general.currency);
     useAppSettings.setState({ settings });
+}
+
+/** The currency prices are compared and added up in (#93); components
+ *  that calculate or show prices re-render when it changes. */
+export function useBaseCurrency(): string {
+    return useAppSettings(state => state.settings.general.currency);
 }
 
 export function loadAppSettings(): void {

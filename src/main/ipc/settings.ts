@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCIES } from "../../shared/currency";
 import { exportPresetSchema } from "../../shared/export";
 import { IpcChannel } from "../../shared/ipc";
 import { SUPPLIER_IDS } from "../../shared/model";
@@ -34,7 +35,8 @@ const generalSchema = z.object({
     supplierOrder: z.array(supplierId),
     logApiResponses: z.boolean(),
     exportPresets: z.array(exportPresetSchema).max(50),
-    decimalSeparator: z.enum(DECIMAL_SEPARATORS)
+    decimalSeparator: z.enum(DECIMAL_SEPARATORS),
+    currency: z.enum(CURRENCIES.map(([code]) => code))
 });
 const configSchema = z.record(z.string(), z.union([z.string(), z.number()]));
 const secretChangesSchema = z.record(z.string(), z.string().nullable());

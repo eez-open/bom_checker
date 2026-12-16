@@ -1,3 +1,4 @@
+import { baseCurrency } from "../../shared/currency";
 import { useMemo, useState } from "react";
 import { fileTitle } from "../../shared/bom-list";
 import {
@@ -6,7 +7,6 @@ import {
     type BomCostBreakdown,
     type CostBreakdown
 } from "../../shared/cost-breakdown";
-import { BASE_CURRENCY } from "../../shared/pricing";
 import {
     chartPicture,
     describeItem,
@@ -44,7 +44,7 @@ function unitsText(
     money: Numbers["money"]
 ): string {
     return buildQuantity > 1
-        ? ` for ${plural(buildQuantity, noun)} (${money(total / buildQuantity)} ${BASE_CURRENCY} per ${noun})`
+        ? ` for ${plural(buildQuantity, noun)} (${money(total / buildQuantity)} ${baseCurrency()} per ${noun})`
         : "";
 }
 
@@ -118,7 +118,7 @@ function CostChart({
     const sliceTitle = (index: number) => {
         const entry = entries[index] ?? { ...other!, label: other!.label };
         const rank = index < entries.length ? `${index + 1}. ` : "";
-        return `${rank}${entry.label}: ${money(entry.total)} ${BASE_CURRENCY} (${percent(entry.share)})`;
+        return `${rank}${entry.label}: ${money(entry.total)} ${baseCurrency()} (${percent(entry.share)})`;
     };
 
     const png = () =>
@@ -257,7 +257,7 @@ function CostChart({
                                 x={RING.cx}
                                 y={RING.cy + 16}
                             >
-                                {BASE_CURRENCY} total
+                                {baseCurrency()} total
                             </text>
                         </svg>
                         <table className="mapping cost-table">
@@ -268,10 +268,10 @@ function CostChart({
                                         <th key={column}>{column}</th>
                                     ))}
                                     <th className="number">
-                                        Total ({BASE_CURRENCY})
+                                        Total ({baseCurrency()})
                                     </th>
                                     <th className="number">
-                                        Unit price ({BASE_CURRENCY})
+                                        Unit price ({baseCurrency()})
                                     </th>
                                     <th className="number">Share</th>
                                 </tr>
@@ -360,8 +360,8 @@ function partsSummary(
 ): string {
     const units = unitsText(total, buildQuantity, "unit", money);
     return other
-        ? `The ${items.length} most expensive rows make up ${percent(1 - other.share)} of the best price total, ${money(total)} ${BASE_CURRENCY}${units}.`
-        : `Best price total: ${money(total)} ${BASE_CURRENCY}${units}, from ${plural(items.length, "row")} with a price.`;
+        ? `The ${items.length} most expensive rows make up ${percent(1 - other.share)} of the best price total, ${money(total)} ${baseCurrency()}${units}.`
+        : `Best price total: ${money(total)} ${baseCurrency()}${units}, from ${plural(items.length, "row")} with a price.`;
 }
 
 /** The most expensive parts of the BOM at their best price (#28). */
@@ -430,8 +430,8 @@ function bomsSummary(
 ): string {
     const devices = unitsText(total, buildQuantity, "device", money);
     return other
-        ? `The ${items.length} most expensive BOMs make up ${percent(1 - other.share)} of the Combined BOM's best price total, ${money(total)} ${BASE_CURRENCY}${devices}.`
-        : `Combined BOM's best price total: ${money(total)} ${BASE_CURRENCY}${devices}, from ${plural(items.length, "BOM")} with a price.`;
+        ? `The ${items.length} most expensive BOMs make up ${percent(1 - other.share)} of the Combined BOM's best price total, ${money(total)} ${baseCurrency()}${devices}.`
+        : `Combined BOM's best price total: ${money(total)} ${baseCurrency()}${devices}, from ${plural(items.length, "BOM")} with a price.`;
 }
 
 /**

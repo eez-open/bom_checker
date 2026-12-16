@@ -1,8 +1,9 @@
+import { baseCurrency } from "../shared/currency";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import type { AppInfo, ColumnGroup } from "../shared/ipc";
 import type { SupplierId } from "../shared/model";
 import { priceBreaksText } from "../shared/line-text";
-import { BASE_CURRENCY, bomTotals, foreignCurrencies } from "../shared/pricing";
+import { bomTotals, foreignCurrencies } from "../shared/pricing";
 import {
     manualSuppliersWithPrices,
     setCell,
@@ -10,6 +11,7 @@ import {
 } from "../shared/project-ops";
 import { fileTitle } from "../shared/bom-list";
 import { formatDateTime } from "../shared/collection";
+import { isCurrencyCode } from "../shared/currency";
 import { SUPPLIER_SETTINGS } from "../shared/supplier-config";
 import { SUPPLIERS, accountOf } from "../shared/suppliers";
 import {
@@ -42,7 +44,12 @@ import { FilterBar, rowViews, TableTabs, tableGroups } from "./FilterBar";
 import { addBomsToList, isListDirty, removeFromList } from "./list-commands";
 import { ListPane } from "./ListPane";
 import { documentName, isDirty, useDocument } from "./store/document";
-import { loadAppSettings, useAppSettings, useNumbers } from "./store/settings";
+import {
+    loadAppSettings,
+    useAppSettings,
+    useBaseCurrency,
+    useNumbers
+} from "./store/settings";
 import { shownTab, useUi, type TableGroup } from "./store/ui";
 import { COMBINED, useWorkspace } from "./store/workspace";
 import { BomTable } from "./table/BomTable";
@@ -88,12 +95,12 @@ function CurrencyBanner({
     return (
         <div className="banner" role="alert">
             {what} Totals and the best price are only calculated in{" "}
-            {BASE_CURRENCY}, so these prices are left out.
+            {baseCurrency()}, so these prices are left out.
             {named.length > 0 &&
                 (settable ? (
                     <>
                         {" "}
-                        If {name} can return {BASE_CURRENCY}, set it in{" "}
+                        If {name} can return {baseCurrency()}, set it in{" "}
                         <button
                             type="button"
                             className="link"
@@ -106,6 +113,9 @@ function CurrencyBanner({
                 ) : (
                     ` ${name} returns prices in the currency of the ${name} account that the API key belongs to.`
                 ))}
+            {named.length === 1 &&
+                isCurrencyCode(named[0]) &&
+                ` To have totals in ${named[0]} instead, choose it in Settings → General → Currency.`}
         </div>
     );
 }
@@ -193,6 +203,7 @@ export function App() {
     );
     const listDirty = useWorkspace(isListDirty);
     const dirty = (open && shownDirty) || waitingDirty || listDirty;
+    const currency = useBaseCurrency();
     const preference = useAppSettings(
         state => state.settings.general.supplierOrder
     );
@@ -216,9 +227,15 @@ export function App() {
 
     const totals = useMemo(
         () => bomTotals(project, preference),
-        [project, preference]
+        // bomTotals uses the currency (#93).
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [project, preference, currency]
     );
-    const foreign = useMemo(() => foreignCurrencies(project), [project]);
+    const foreign = useMemo(
+        () => foreignCurrencies(project),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [project, currency]
+    );
     const withData = suppliersWithData(project);
     const priced = withData.length + manualSuppliersWithPrices(project).length;
     const hasData = priced > 0;
@@ -460,9 +477,9 @@ export function App() {
                     <span>
                         <span data-testid="bom-total">
                             Best price total: {numbers.money(totals.total)}{" "}
-                            {BASE_CURRENCY}
+                            {baseCurrency()}
                             {project.buildQuantity > 1 &&
-                                ` (${numbers.money(totals.total / project.buildQuantity)} ${BASE_CURRENCY} per unit)`}
+                                ` (${numbers.money(totals.total / project.buildQuantity)} ${baseCurrency()} per unit)`}
                             {totals.partial > 0 &&
                                 ` · ${count(totals.partial, "row")} only partly in stock`}
                             {totals.uncovered > 0 &&
