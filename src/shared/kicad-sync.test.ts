@@ -213,6 +213,24 @@ describe("syncing with KiCad", () => {
         );
     });
 
+    it("forgets that Unify changed the BOM after a sync or an update (#96)", () => {
+        const { project } = importedBom();
+        const unified = {
+            ...project,
+            source: { ...project.source, unifiedAt: "2026-12-16T10:00:00Z" }
+        };
+        const kicad = readKicadBom(unified, KICAD);
+        const plan = planSync(unified, kicad);
+        expect(
+            applySync(unified, kicad, plan, new Set(plan.selected)).source
+                .unifiedAt
+        ).toBeUndefined();
+        // Also when Update KiCad… had nothing to write.
+        expect(
+            markWrittenToKicad(unified, []).source.unifiedAt
+        ).toBeUndefined();
+    });
+
     it("takes values written by Update KiCad as KiCad's", () => {
         const { project } = importedBom();
         // The BOM's U1 number was written to KiCad.

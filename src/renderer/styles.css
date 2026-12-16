@@ -1270,6 +1270,26 @@ path.cost-slice {
     font-weight: 700;
 }
 
+/* Unify changed the BOM and KiCad doesn't have the changes yet (#96). */
+.list-item-unified {
+    flex: none;
+    padding: 0 5px;
+    border-radius: 8px;
+    background: #fbefff;
+    color: #8250df;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.list-item.selected .list-item-unified {
+    background: #ffffff;
+}
+
+.banner.unified {
+    border-bottom-color: #c297ff;
+    background: #fbefff;
+}
+
 .list-item.selected .list-item-error {
     color: inherit;
 }
@@ -1332,9 +1352,36 @@ path.cost-slice {
     font-weight: 400;
 }
 
+/* One line per BOM, its name standing out (#95). */
 .unify-used-in {
-    margin: 2px 0 6px;
+    margin: 4px 0 6px;
+    padding: 0;
+    list-style: none;
+}
+
+.unify-used-in li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 1px 0;
+}
+
+.unify-bom {
+    color: var(--app-accent);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.unify-references {
+    color: var(--app-muted);
     font-size: 12px;
+}
+
+/* Every supplier's "Keep as is" at once (#94). */
+.unify-keep-all {
+    margin: 4px 0;
+    font-weight: 600;
 }
 
 .unify-values {

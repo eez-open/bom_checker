@@ -315,15 +315,16 @@ The modules of one device often have their own BOMs, made at different times, an
 
 **Unify part numbers…** (in the list, or **Tools → Unify Part Numbers…**) first saves unsaved BOMs, then lists every component whose rows have different part numbers for a supplier, or different Values. Rows are the same component when Value and Footprint are equal: *10k* and *10K* are the same, but *10m* and *10M* aren't. Rows that already share a part number are too, so *10k* and *10K 1%* with the same DigiKey number are one component, unless another supplier's part numbers tell them apart: *100n* and *10n* that share a Mouser number but have different DigiKey numbers stay two components, and the shared number is reported (see below). Untick **Same footprint** to match by Value alone. An empty cell counts as different, so Unify can fill it in.
 
-For each component, it shows the rows and BOMs it's used in, and the total quantity for the list's number of devices. For each supplier, every part number used for it is offered, also those from the history, with availability, stock, order quantity, unit price and total price **for the quantity of all rows**. The cheapest in stock is marked *Best price*.
+For each component, it shows the BOMs it's used in, one per line with the references of its rows there, and the total quantity for the list's number of devices. For each supplier, every part number used for it is offered, also those from the history, with availability, stock, order quantity, unit price and total price **for the quantity of all rows**. The cheapest in stock is marked *Best price*.
 
 - Choose a part number per supplier, type another one under **Other**, or **Keep as is**. For the Value, choose one, type another, or keep the rows' Values.
+- **Keep all part numbers as is**, at the top of a component with several suppliers, chooses *Keep as is* for all of them at once. Untick it to choose the suggestions again.
 - The cheapest in stock is chosen at first. Without data, it's the most used part number, unless the supplier reported it as not found. **Choose suggestions** chooses them again, e.g. after collecting.
 - **A part number that another component has too** is likely a mistake in one of them, e.g. the 100n capacitor's Mouser number typed in the 10n row. Both components are listed, also when their own rows agree, each saying which Value in which BOMs has the same number; the number is marked *Other component too*. Nothing is suggested for that supplier: the cells stay as they are until you choose a part number (the history's are offered too) or type the right one under **Other**. Where the number is right, leave **Keep as is**.
 - **Collect…** collects the part numbers offered and typed in, so prices can be compared; the data is used here and goes to the BOMs on Apply.
 - **Apply…** says how many rows of how many BOMs change, then saves those BOMs, after copying their files to `bom-checker-backups/<date_time>` next to the list. In the app, Ctrl+Z on a BOM undoes the change; save it again to keep that.
 
-The history BOM isn't changed by Unify, but gets the new part numbers. BOMs imported from a KiCad project get the new part numbers in the BOM only: select each and use **Update KiCad…** to write them into the schematic.
+The history BOM isn't changed by Unify, but gets the new part numbers. BOMs imported from a KiCad project get the new part numbers in the BOM only: select each and use **Update KiCad…** to write them into the schematic. Until then, such a BOM is marked **Unified** in the list, and a note above its table says when Unify changed it, with a link to Update KiCad…. **Update KiCad…** or **Sync KiCad…** on the BOM removes the mark; so does undoing the change (Ctrl+Z).
 
 ## Files and security
 

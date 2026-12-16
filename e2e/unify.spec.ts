@@ -19,9 +19,14 @@ import {
     setUpCredentials
 } from "./helpers";
 
-function bom(reference: string, qty: number, digikey: string): string {
+function bom(
+    reference: string,
+    qty: number,
+    digikey: string,
+    source: Project["source"] = { kind: "manual" }
+): string {
     const project = addRow(
-        { ...createProject(), suppliers: ["digikey"] },
+        { ...createProject(), source, suppliers: ["digikey"] },
         createRow({
             reference,
             value: "100k",
@@ -48,7 +53,15 @@ async function writeList() {
         history: join(folder, "device history.eezbom"),
         list: join(folder, "device.eezbom-list")
     };
-    await writeFile(files.psu, bom("R1, R2", 2, "FAKE-PLENTY-ND"));
+    // psu comes from a KiCad project.
+    await writeFile(
+        files.psu,
+        bom("R1, R2", 2, "FAKE-PLENTY-ND", {
+            kind: "kicad",
+            path: "psu.kicad_pro",
+            variant: "Default"
+        })
+    );
     await writeFile(files.mcu, bom("R7", 3, "RMCF0805FT100KCT-ND"));
     await writeFile(files.history, serializeProject(createHistoryProject()));
     await writeFile(
@@ -121,7 +134,10 @@ test("unifies part numbers across the BOMs of a list", async () => {
         );
         const group = unify.getByRole("region", { name: "100k · R_0805" });
         await expect(group).toContainText("5 pcs in 2 rows");
-        await expect(group).toContainText("psu: R1, R2 · mcu: R7");
+        // One line per BOM (#95).
+        await expect(
+            group.getByRole("list", { name: "Used in" }).getByRole("listitem")
+        ).toHaveText(["psu R1, R2", "mcu R7"]);
         const plenty = group.getByRole("radio", { name: "FAKE-PLENTY-ND" });
         const cutTape = group.getByRole("radio", {
             name: "RMCF0805FT100KCT-ND"
@@ -168,6 +184,9 @@ test("unifies part numbers across the BOMs of a list", async () => {
         expect(saved.rows[0]?.partNumbers.digikey).toBe("RMCF0805FT100KCT-ND");
         expect(saved.rows[0]?.value).toBe("100k 1%");
         expect((await readBom(mcu)).rows[0]?.value).toBe("100k 1%");
+        // psu, from KiCad, says so until KiCad has the changes (#96).
+        expect(saved.source.unifiedAt).toEqual(expect.any(String));
+        expect((await readBom(mcu)).source.unifiedAt).toBeUndefined();
         expect(await readFile(psu, "utf8")).not.toContain("collected");
         const supplierData = await readSupplierData(
             join(userData, SUPPLIER_DATA_FOLDER),
@@ -196,13 +215,21 @@ test("unifies part numbers across the BOMs of a list", async () => {
 
         // The open BOM shows the change, and Ctrl+Z undoes it.
         const psuItem = pane.getByRole("button", { name: /^psu/ });
+        await expect(psuItem).toContainText("Unified");
+        await expect(
+            pane.getByRole("button", { name: /^mcu/ })
+        ).not.toContainText("Unified");
         await psuItem.click();
         const digikey = page.locator(
             '.ag-row[row-index="0"] .ag-cell[col-id="pn:digikey"]'
         );
         await expect(digikey).toHaveText(/RMCF0805FT100KCT-ND/);
         await expect(psuItem.getByLabel("unsaved")).toHaveCount(0);
+        await expect(page.locator(".banner.unified")).toContainText(
+            "Unify part numbers changed this BOM"
+        );
         await page.keyboard.press("Control+Z");
+        await expect(page.locator(".banner.unified")).toHaveCount(0);
         await expect(digikey).toHaveText(/FAKE-PLENTY-ND/);
         await expect(
             page.locator('.ag-row[row-index="0"] .ag-cell[col-id="value"]')
@@ -211,6 +238,57 @@ test("unifies part numbers across the BOMs of a list", async () => {
     } finally {
         await closeApp(app);
         await fake.close();
+    }
+});
+
+test("keeps every supplier's part numbers of a component at once (#94)", async () => {
+    const { psu, mcu, list } = await writeList();
+    const resistor = (reference: string, digikey: string, mouser: string) =>
+        serializeProject(
+            addRow(
+                { ...createProject(), suppliers: ["digikey", "mouser"] },
+                createRow({
+                    reference,
+                    value: "100k",
+                    footprint: "R_0805",
+                    qty: 1,
+                    partNumbers: { digikey, mouser }
+                })
+            )
+        );
+    await writeFile(psu, resistor("R1", "D-1", "M-1"));
+    await writeFile(mcu, resistor("R7", "D-2", "M-2"));
+    const { app, page } = await launchApp();
+    try {
+        await answerOpenDialog(app, list);
+        await page.getByRole("button", { name: "Open BOM…" }).click();
+        const pane = page.getByRole("navigation", { name: "BOM list" });
+        await pane.getByRole("button", { name: "Unify part numbers…" }).click();
+        const unify = page.getByRole("dialog", { name: "Unify part numbers" });
+        const group = unify.getByRole("region", { name: "100k · R_0805" });
+        const keepAll = group.getByRole("checkbox", {
+            name: "Keep all part numbers as is"
+        });
+        const keep = group.getByRole("radio", { name: "Keep as is" });
+        // A part number is suggested for each supplier.
+        await expect(keepAll).not.toBeChecked();
+        await expect(unify).toContainText("1 row in 1 BOM will change");
+
+        await keepAll.check();
+        await expect(keep).toHaveCount(2);
+        await expect(keep.nth(0)).toBeChecked();
+        await expect(keep.nth(1)).toBeChecked();
+        await expect(unify).toContainText("Nothing to change");
+        // Unticked, the suggestions are back.
+        await keepAll.uncheck();
+        await expect(keep.nth(0)).not.toBeChecked();
+        await expect(unify).toContainText("1 row in 1 BOM will change");
+        // Choosing one supplier's part number unticks it too.
+        await keepAll.check();
+        await group.getByRole("radio", { name: "D-1" }).check();
+        await expect(keepAll).not.toBeChecked();
+    } finally {
+        await closeApp(app);
     }
 });
 

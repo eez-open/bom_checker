@@ -258,7 +258,8 @@ const projectSchema: z.ZodType<Project> = z
             importedAt: z.string().optional(),
             kicadValues: z
                 .record(z.string(), z.record(z.string(), z.string()))
-                .optional()
+                .optional(),
+            unifiedAt: z.string().optional()
         }),
         suppliers: z.array(supplierId),
         customColumns: z.array(
@@ -315,7 +316,10 @@ const MIGRATIONS: Partial<Record<number, Migration>> = {
     // are still read, for main to move them out.
     7: data => data,
     // Version 9 adds rows that are ordered up to a price break (#86).
-    8: data => data
+    8: data => data,
+    // Version 10 marks BOMs that Unify changed until KiCad has the changes
+    // (#96).
+    9: data => data
 };
 
 const NO_COLLECTED_DATA = { results: {}, runs: {} };

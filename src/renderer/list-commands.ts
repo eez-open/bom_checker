@@ -856,9 +856,17 @@ export async function applyUnify(
     if (!list) {
         throw new Error("No BOM list is open.");
     }
+    // BOMs from KiCad say so until KiCad has the changes (#96).
+    const unifiedAt = new Date().toISOString();
     const boms = [...changes.projects].map(([filePath, project]) => ({
         filePath,
-        project: withNewerResults(project, collected, usedPartNumbers(project))
+        project: withNewerResults(
+            project.source.kind === "kicad"
+                ? { ...project, source: { ...project.source, unifiedAt } }
+                : project,
+            collected,
+            usedPartNumbers(project)
+        )
     }));
     const backupFolder = await window.api.list.saveBoms(list.filePath, boms);
     for (const { filePath, project } of boms) {

@@ -90,9 +90,15 @@ export interface ProjectSource {
      * made in KiCad from changes made in the BOM.
      */
     kicadValues?: Record<string, Record<string, string>>;
+    /**
+     * When Unify part numbers last changed a BOM from KiCad (#96), as ISO
+     * 8601: the KiCad project doesn't have the changes yet. Update KiCad…
+     * and Sync KiCad… remove it.
+     */
+    unifiedAt?: string;
 }
 
-export const PROJECT_SCHEMA_VERSION = 9;
+export const PROJECT_SCHEMA_VERSION = 10;
 
 export const MAX_BUILD_QUANTITY = 1_000_000;
 

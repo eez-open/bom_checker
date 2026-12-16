@@ -475,7 +475,10 @@ export function applySync(
             keys.map(key => [key, values[key] ?? ""])
         );
     }
-    return { ...next, source: { ...next.source, kicadValues } };
+    // KiCad's project was looked at since Unify changed the BOM (#96).
+    const source = { ...next.source, kicadValues };
+    delete source.unifiedAt;
+    return { ...next, source };
 }
 
 /** BOM rows to join into one (#55). */
@@ -642,11 +645,17 @@ export function importedKicadValues(
 }
 
 /** After Update KiCad… wrote `changes`, KiCad has those values: they're
- *  the reference point for the next sync. */
+ *  the reference point for the next sync. The BOM is no longer marked as
+ *  changed by Unify (#96). */
 export function markWrittenToKicad(
     project: Project,
     changes: readonly { references: string; key: SyncKey; to: string }[]
 ): Project {
+    if (project.source.unifiedAt !== undefined) {
+        const source = { ...project.source };
+        delete source.unifiedAt;
+        project = { ...project, source };
+    }
     const before = project.source.kicadValues;
     if (!before || changes.length === 0) {
         return project;

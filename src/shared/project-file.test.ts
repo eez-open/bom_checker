@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PROJECT_SCHEMA_VERSION } from "./model";
+import { PROJECT_SCHEMA_VERSION, type Project } from "./model";
 import {
     hasCollectedData,
     parseProjectFile,
@@ -51,6 +51,16 @@ describe("project file", () => {
         expect(parseProjectFile(serializeProject(tape)).rows[0]?.qty).toBe(
             0.004
         );
+    });
+
+    it("keeps when Unify changed a BOM from KiCad (#96)", () => {
+        const project: Project = {
+            ...createProject(),
+            source: { kind: "kicad", unifiedAt: "2026-12-16T10:00:00.000Z" }
+        };
+        expect(
+            parseProjectFile(serializeProject(project)).source.unifiedAt
+        ).toBe("2026-12-16T10:00:00.000Z");
     });
 
     it("keeps KiCad's values for syncing", () => {

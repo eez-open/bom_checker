@@ -78,6 +78,20 @@ function suggestedChoices(
     return choices;
 }
 
+/** The group's supplier choices from `suggested`, or "keep" for all of
+ *  them (#94). The Value's choice isn't one of them. */
+function supplierChoices(
+    group: UnifyGroup,
+    suggested: Choices | null
+): Choices {
+    return Object.fromEntries(
+        Object.keys(group.suppliers).map(supplier => {
+            const key = choiceKey(group, supplier as SupplierId);
+            return [key, suggested?.[key] ?? { kind: "keep" }];
+        })
+    );
+}
+
 function chosenText(choice: Choice | undefined): string | null {
     return choice && choice.kind !== "keep" && choice.text.trim()
         ? choice.text.trim()
@@ -149,7 +163,8 @@ interface Session {
     readOnly: true;
 }
 
-function usedInText(group: UnifyGroup): string {
+/** The BOMs the group's rows are in, each with the rows' references. */
+function usedIn(group: UnifyGroup): [string, string[]][] {
     const byBom = new Map<string, string[]>();
     for (const row of group.rows) {
         byBom.set(row.bomName, [
@@ -157,9 +172,24 @@ function usedInText(group: UnifyGroup): string {
             row.reference || "(no reference)"
         ]);
     }
-    return [...byBom]
-        .map(([name, references]) => `${name}: ${references.join(", ")}`)
-        .join(" · ");
+    return [...byBom];
+}
+
+/** One line per BOM (#95), the BOM's name standing out, so it's clear
+ *  which BOMs change. */
+function UsedIn({ group }: { group: UnifyGroup }) {
+    return (
+        <ul className="unify-used-in" aria-label="Used in">
+            {usedIn(group).map(([bom, references]) => (
+                <li key={bom}>
+                    <span className="unify-bom">{bom}</span>{" "}
+                    <span className="unify-references">
+                        {references.join(", ")}
+                    </span>
+                </li>
+            ))}
+        </ul>
+    );
 }
 
 /** The other components that have the part number too (#90), by Value
@@ -350,7 +380,8 @@ function GroupSection({
     choices,
     collected,
     withValue,
-    onChoose
+    onChoose,
+    onKeepAll
 }: {
     group: UnifyGroup;
     choices: Choices;
@@ -358,6 +389,9 @@ function GroupSection({
     /** Whether the Value can be chosen too. */
     withValue: boolean;
     onChoose: (key: string, choice: Choice) => void;
+    /** Keep every supplier's part numbers (#94), or choose the
+     *  suggestions again. */
+    onKeepAll: (keep: boolean) => void;
 }) {
     const numbers = useNumbers();
     const valueKey = choiceKey(group, VALUE);
@@ -367,6 +401,10 @@ function GroupSection({
     const title = [group.values[0], group.footprint]
         .filter(Boolean)
         .join(" · ");
+    const keepingAll = suppliers.every(
+        supplier =>
+            (choices[choiceKey(group, supplier)]?.kind ?? "keep") === "keep"
+    );
     return (
         <section className="unify-group" aria-label={title}>
             <h3>
@@ -380,7 +418,7 @@ function GroupSection({
                     {group.rows.length === 1 ? "row" : "rows"}
                 </span>
             </h3>
-            <p className="muted unify-used-in">{usedInText(group)}</p>
+            <UsedIn group={group} />
             {group.shared.length > 0 && (
                 <ul className="unify-shared-list">
                     {group.shared.map(shared => (
@@ -391,6 +429,19 @@ function GroupSection({
                         </li>
                     ))}
                 </ul>
+            )}
+            {suppliers.length > 1 && (
+                <label
+                    className="checkbox unify-keep-all"
+                    title="Keep the part numbers of every supplier as the rows have them; untick to choose the suggestions again"
+                >
+                    <input
+                        type="checkbox"
+                        checked={keepingAll}
+                        onChange={event => onKeepAll(event.target.checked)}
+                    />
+                    Keep all part numbers as is
+                </label>
             )}
             <div
                 className="unify-values"
@@ -808,6 +859,20 @@ export function UnifyDialog({
                                 setChoices(current => ({
                                     ...current,
                                     [key]: choice
+                                }))
+                            }
+                            onKeepAll={keep =>
+                                setChoices(current => ({
+                                    ...current,
+                                    ...supplierChoices(
+                                        group,
+                                        keep
+                                            ? null
+                                            : suggestedChoices(
+                                                  [group],
+                                                  collected
+                                              )
+                                    )
                                 }))
                             }
                         />

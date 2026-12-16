@@ -1,4 +1,5 @@
 import { fileTitle } from "../shared/bom-list";
+import { formatDateTime } from "../shared/collection";
 import { MAX_LIST_DESCRIPTION, MAX_PER_DEVICE } from "../shared/bom-list-file";
 import { checkHistory, openBomCosts, openUnify } from "./commands";
 import {
@@ -29,6 +30,7 @@ function ListItem({
     title,
     unsaved,
     error,
+    unifiedAt,
     perDevice
 }: {
     id: string;
@@ -36,6 +38,9 @@ function ListItem({
     title: string;
     unsaved: boolean;
     error: string | undefined;
+    /** When Unify changed the BOM, which came from KiCad, and KiCad doesn't
+     *  have the changes yet (#96). */
+    unifiedAt?: string;
     /** How many of this BOM one device has (#39); none for the history. */
     perDevice?: number;
 }) {
@@ -57,6 +62,14 @@ function ListItem({
                         aria-label="unsaved"
                         title="Unsaved changes"
                     />
+                )}
+                {unifiedAt && (
+                    <span
+                        className="list-item-unified"
+                        title={`Unify part numbers changed this BOM ${formatDateTime(unifiedAt)}; the KiCad project doesn't have the changes yet. Update KiCad… writes them.`}
+                    >
+                        Unified
+                    </span>
                 )}
                 {error && (
                     <span className="list-item-error" aria-label="can't read">
@@ -97,6 +110,11 @@ export function ListPane() {
     const shownUnsaved = useDocument(
         state => state.open && !state.readOnly && isDirty(state)
     );
+    const shownUnifiedAt = useDocument(state =>
+        state.open && !state.readOnly
+            ? state.project.source.unifiedAt
+            : undefined
+    );
     // Rows of the BOM shown to check against the history (#52).
     const checkable = useDocument(
         state => state.open && !state.readOnly && state.project.rows.length > 0
@@ -115,6 +133,10 @@ export function ListPane() {
         path === selected
             ? shownUnsaved
             : documents[path] !== undefined && isDirty(documents[path]);
+    const unifiedAt = (path: string) =>
+        path === selected
+            ? shownUnifiedAt
+            : documents[path]?.project.source.unifiedAt;
     const item = (path: string, perDevice?: number) => (
         <ListItem
             key={path}
@@ -123,6 +145,7 @@ export function ListPane() {
             title={path}
             unsaved={unsaved(path)}
             error={errors[path]}
+            unifiedAt={unifiedAt(path)}
             perDevice={perDevice}
         />
     );

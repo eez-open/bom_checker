@@ -9,6 +9,7 @@ import {
     suppliersWithData
 } from "../shared/project-ops";
 import { fileTitle } from "../shared/bom-list";
+import { formatDateTime } from "../shared/collection";
 import { SUPPLIER_SETTINGS } from "../shared/supplier-config";
 import { SUPPLIERS, accountOf } from "../shared/suppliers";
 import {
@@ -21,7 +22,8 @@ import {
     redo,
     runMenuCommand,
     showAllColumns,
-    undo
+    undo,
+    updateKicad
 } from "./commands";
 import { ChooseItemDialog } from "./dialogs/ChooseItemDialog";
 import { ColumnsDialog } from "./dialogs/ColumnsDialog";
@@ -104,6 +106,25 @@ function CurrencyBanner({
                 ) : (
                     ` ${name} returns prices in the currency of the ${name} account that the API key belongs to.`
                 ))}
+        </div>
+    );
+}
+
+/**
+ * Unify part numbers changed the BOM shown, which came from KiCad, and
+ * KiCad doesn't have the changes yet (#96). Until Update KiCad… or Sync
+ * KiCad….
+ */
+function UnifiedBanner({ unifiedAt }: { unifiedAt: string }) {
+    return (
+        <div className="banner unified" role="status">
+            Unify part numbers changed this BOM {formatDateTime(unifiedAt)}, and
+            the KiCad project doesn&apos;t have the changes yet.{" "}
+            <button type="button" className="link" onClick={updateKicad}>
+                Update KiCad…
+            </button>{" "}
+            writes them into the schematic. This note stays until Update KiCad…
+            or Sync KiCad… is done.
         </div>
     );
 }
@@ -351,6 +372,14 @@ export function App() {
                     {list && <ListPane />}
                     <div className="workspace-main">
                         {list && !open && <ListPlaceholder />}
+                        {open &&
+                            !readOnly &&
+                            project.source.kind === "kicad" &&
+                            project.source.unifiedAt && (
+                                <UnifiedBanner
+                                    unifiedAt={project.source.unifiedAt}
+                                />
+                            )}
                         {open &&
                             Object.entries(foreign).map(
                                 ([supplier, currencies]) => (
