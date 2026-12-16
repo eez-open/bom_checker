@@ -3,7 +3,15 @@ import { pathToFileURL } from "node:url";
 import { app, session, type WebContents } from "electron";
 import { log } from "./logging";
 
-const rendererFileUrl = pathToFileURL(join(__dirname, "../renderer/")).href;
+/** Windows paths ignore case, and the drive letter's depends on how the app
+ *  was started: Chromium reports "C:" where `__dirname` may have "c:". */
+function fileUrlKey(url: string): string {
+    return process.platform === "win32" ? url.toLowerCase() : url;
+}
+
+const rendererFileUrl = fileUrlKey(
+    pathToFileURL(join(__dirname, "../renderer/")).href
+);
 
 /** The dev server URL; only honoured in unpackaged (development) builds. */
 export function devServerUrl(): string | undefined {
@@ -14,7 +22,8 @@ export function devServerUrl(): string | undefined {
 export function isAppUrl(url: string): boolean {
     const devUrl = devServerUrl();
     return (
-        url.startsWith(rendererFileUrl) ||
+        (url.startsWith("file:") &&
+            fileUrlKey(url).startsWith(rendererFileUrl)) ||
         (devUrl !== undefined && url.startsWith(devUrl))
     );
 }
