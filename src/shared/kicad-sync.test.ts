@@ -464,3 +464,95 @@ describe("syncing approved alternatives (#97)", () => {
         expect(planSync(changedInBom, kicad("LM358B")).changes).toEqual([]);
     });
 });
+
+describe("syncing the Component type (#104)", () => {
+    function bom(): Project {
+        let project: Project = {
+            ...createProject(),
+            source: { kind: "kicad", path: "/p/board.kicad_pro" }
+        };
+        project = addRow(
+            project,
+            createRow({ reference: "R1,R2", value: "10k", qty: 2 })
+        );
+        project = addRow(
+            project,
+            createRow({ reference: "J1", value: "USB", qty: 1 })
+        );
+        return {
+            ...project,
+            source: {
+                ...project.source,
+                kicadValues: importedKicadValues(project)
+            }
+        };
+    }
+
+    const kicad = (project: Project, j1Type: string) =>
+        readKicadBom(project, {
+            headers: [
+                "Reference",
+                "Value",
+                "Qty",
+                "Footprint",
+                "Component type"
+            ],
+            rows: [
+                ["R1,R2", "10k", "2", "", "SMD"],
+                ["J1,J2", "USB", "2", "", j1Type]
+            ]
+        });
+
+    it("offers the column unticked, and adds it when ticked", () => {
+        const project = bom();
+        const table = kicad(project, "Through hole");
+        const plan = planSync(project, table);
+        expect(plan.changes).toEqual([
+            {
+                kind: "column",
+                id: "column:componentType",
+                componentType: true,
+                count: 4
+            },
+            expect.objectContaining({ kind: "added", references: ["J2"] })
+        ]);
+        expect(plan.selected).toEqual(["added:J2"]);
+
+        // Unticked, the BOM gets no column.
+        const without = applySync(project, table, plan, new Set(plan.selected));
+        expect(without.customColumns).toEqual([]);
+
+        const synced = applySync(
+            project,
+            table,
+            plan,
+            new Set(plan.changes.map(change => change.id))
+        );
+        expect(synced.customColumns).toMatchObject([
+            { name: "Component type", type: "text" }
+        ]);
+        const id = synced.customColumns[0]!.id;
+        expect(synced.rows.map(row => [row.reference, row.custom[id]])).toEqual(
+            [
+                ["R1,R2", "SMD"],
+                ["J1,J2", "Through hole"]
+            ]
+        );
+        expect(synced.source.kicadValues?.J1?.[`custom:${id}`]).toBe(
+            "Through hole"
+        );
+        // Nothing more the next time; a type changed on the PCB is offered.
+        expect(planSync(synced, kicad(synced, "Through hole")).changes).toEqual(
+            []
+        );
+        expect(planSync(synced, kicad(synced, "SMD")).changes).toMatchObject([
+            {
+                kind: "changed",
+                label: "Component type",
+                from: "Through hole",
+                to: "SMD",
+                bothChanged: false
+            }
+        ]);
+    });
+});

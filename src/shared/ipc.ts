@@ -183,6 +183,9 @@ export interface KicadProjectData {
     warnings: string[];
     /** Fields the project's own BOM settings show; null if it has none. */
     bomFields: string[] | null;
+    /** The PCB file whose footprint types are the Component type column
+     *  (#104); null when there's no such column. */
+    boardFile: string | null;
 }
 
 /** A BOM column to write into the KiCad project it was imported from. */

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { COMPONENT_TYPE_HEADER } from "../../shared/component-type";
 import {
     importTable,
     suggestMapping,
@@ -28,16 +29,20 @@ export function KicadImportDialog({
     const table = variant.table;
 
     // Fields the project's own BOM settings hide (Datasheet, Description…)
-    // start as "Don't import".
+    // start as "Don't import", and so does the PCB's Component type (#104).
     const suggest = (headers: readonly string[]): ColumnTarget[] =>
-        suggestMapping(headers).map((target, index) =>
-            project.bomFields &&
-            target.kind === "custom" &&
-            !BASE_HEADERS.has(headers[index]!) &&
-            !project.bomFields.includes(headers[index]!)
+        suggestMapping(headers).map((target, index) => {
+            const header = headers[index]!;
+            if (project.boardFile && header === COMPONENT_TYPE_HEADER) {
+                return { kind: "ignore" };
+            }
+            return project.bomFields &&
+                target.kind === "custom" &&
+                !BASE_HEADERS.has(header) &&
+                !project.bomFields.includes(header)
                 ? { kind: "ignore" }
-                : target
-        );
+                : target;
+        });
     const { mapping, setTarget, errors } = useColumnMapping(table, suggest);
 
     const preview = useMemo(
@@ -125,6 +130,14 @@ export function KicadImportDialog({
                 columnLabel="KiCad field"
                 onChange={setTarget}
             />
+            {project.boardFile && (
+                <p className="muted">
+                    {COMPONENT_TYPE_HEADER} is the type of each part&apos;s
+                    footprint on the PCB ({project.boardFile}): SMD, Through
+                    hole or Other. Import it as <em>Custom column (text)</em> to
+                    show the rows of one type with the Rows filter.
+                </p>
+            )}
             {errors.map(error => (
                 <p key={error} className="field-error">
                     {error}

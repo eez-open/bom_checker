@@ -15,6 +15,7 @@ import {
     type SupplierOffer
 } from "./model";
 import { alternativesPolicy, samePart } from "./alternatives";
+import { componentTypeColumn, hasComponentType } from "./component-type";
 import { baseCurrency } from "./currency";
 import { hasAlternatives, isPartNumberDefined } from "./part-number";
 
@@ -704,7 +705,8 @@ export function foreignCurrencies(
  * Whether a row belongs in a rows filter: "best:<supplier>" when that
  * supplier has its best price, also for only part of the quantity;
  * "partial" when its best price is for only part of it (#74); "none" when
- * it has supplier data but no best price; anything else for all rows.
+ * it has supplier data but no best price; "type:<type>" when it has parts
+ * of that Component type (#104); anything else for all rows.
  */
 export function matchesRowView(
     row: BomRow,
@@ -714,6 +716,13 @@ export function matchesRowView(
 ): boolean {
     if (view === "all") {
         return true;
+    }
+    if (view.startsWith("type:")) {
+        const column = componentTypeColumn(project);
+        return (
+            column !== undefined &&
+            hasComponentType(row, column, view.slice("type:".length))
+        );
     }
     const best = bestSupplier(
         row,

@@ -1,3 +1,9 @@
+import {
+    COMPONENT_TYPE_HEADER,
+    COMPONENT_TYPES,
+    componentTypeColumn,
+    componentTypeView
+} from "../shared/component-type";
 import type { Project } from "../shared/model";
 import {
     manualSuppliersWithPrices,
@@ -37,11 +43,19 @@ export function tableGroups(
 export function rowViews(project: Project): [string, string][] {
     const withData = suppliersWithData(project);
     const manual = manualSuppliersWithPrices(project);
+    // With a Component type column (#104).
+    const types = componentTypeColumn(project)
+        ? COMPONENT_TYPES.map((type): [string, string] => [
+              componentTypeView(type),
+              `${COMPONENT_TYPE_HEADER}: ${type}`
+          ])
+        : [];
     if (withData.length + manual.length === 0) {
-        return [];
+        return types.length > 0 ? [["all", "All rows"], ...types] : [];
     }
     return [
         ["all", "All rows"],
+        ...types,
         ...withData.map((supplier): [string, string] => [
             `best:${supplier}`,
             `Best price: ${SUPPLIERS[supplier].name}`

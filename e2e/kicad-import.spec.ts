@@ -79,3 +79,44 @@ test("imports a design variant of a KiCad 10 project", async () => {
         await closeApp(app);
     }
 });
+
+test("imports the PCB's Component type and filters the rows by it (#104)", async () => {
+    const projectPath = await unpackExample();
+    const { app, page } = await launchApp();
+    try {
+        await page.setViewportSize({ width: 1600, height: 5200 });
+        await answerOpenDialog(app, projectPath);
+        await page.getByRole("button", { name: "Import KiCad…" }).click();
+        const dialog = page.getByRole("dialog", {
+            name: "Import EEZ DIB DCP405plus"
+        });
+        // Only when asked for.
+        const type = dialog.getByLabel('Import "Component type" as');
+        await expect(type).toHaveValue("ignore");
+        await expect(dialog).toContainText(
+            "the PCB (EEZ DIB DCP405plus.kicad_pcb)"
+        );
+        await type.selectOption("custom:text");
+        await dialog.getByRole("button", { name: "Import" }).click();
+
+        const rows = page.getByLabel("Rows");
+        await expect(rows.locator("option")).toHaveText([
+            "All rows",
+            "Component type: SMD",
+            "Component type: Through hole",
+            "Component type: Other"
+        ]);
+        await rows.selectOption({ label: "Component type: Through hole" });
+        await expect(page.getByTestId("shown-rows")).toHaveText(
+            /^Showing \d+ of \d+ rows/
+        );
+        const references = page.locator('.ag-cell[col-id="reference"]');
+        await expect(references.filter({ hasText: /^J1$/ })).toHaveCount(1);
+        await expect(references.filter({ hasText: /^IC23$/ })).toHaveCount(0);
+        await rows.selectOption({ label: "Component type: SMD" });
+        await expect(references.filter({ hasText: /^J1$/ })).toHaveCount(0);
+        await expect(references.filter({ hasText: /^IC23$/ })).toHaveCount(1);
+    } finally {
+        await closeApp(app);
+    }
+});

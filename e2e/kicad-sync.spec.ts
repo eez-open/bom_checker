@@ -137,3 +137,41 @@ test("brings changes made in KiCad into the BOM", async () => {
         await closeApp(app);
     }
 });
+
+test("adds the PCB's Component type when asked to (#104)", async () => {
+    const projectPath = await unpackExample();
+    const { app, page } = await launchApp();
+    try {
+        await answerOpenDialog(app, projectPath);
+        await page.getByRole("button", { name: "Import KiCad…" }).click();
+        await page.getByRole("button", { name: "Import", exact: true }).click();
+        await expect(page.getByLabel("Rows")).toHaveCount(0);
+
+        await page.getByRole("button", { name: "Sync KiCad…" }).click();
+        const dialog = page.getByRole("dialog", {
+            name: "Sync with the KiCad project"
+        });
+        // Nothing changed in KiCad; the column is only offered.
+        await expect(
+            dialog.getByText(
+                "Nothing changed in KiCad that the BOM doesn't have."
+            )
+        ).toBeVisible();
+        const option = dialog.getByRole("checkbox", {
+            name: /^Add a column: Component type/
+        });
+        await expect(option).not.toBeChecked();
+        await option.check();
+        await dialog.getByRole("button", { name: "Apply 1 change" }).click();
+        await expect(dialog).toBeHidden();
+
+        await page
+            .getByLabel("Rows")
+            .selectOption({ label: "Component type: Through hole" });
+        await expect(page.getByTestId("shown-rows")).toHaveText(
+            /^Showing \d+ of \d+ rows/
+        );
+    } finally {
+        await closeApp(app);
+    }
+});

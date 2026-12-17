@@ -87,6 +87,30 @@ describe("KiCad 10 project: EEZ DIB DCP405plus", () => {
         expect(parts.has("IC17")).toBe(false);
         expect(basic.warnings).toEqual([]);
     });
+
+    it("reads each part's Component type from the PCB (#104)", async () => {
+        const project = await loadKicadProject(EXAMPLE_PROJECT, readGzipped);
+        expect(project.boardFile).toBe("EEZ DIB DCP405plus.kicad_pcb");
+        const { table, warnings } = project.variants[0]!;
+        expect(table.headers.slice(0, 5)).toEqual([
+            "Reference",
+            "Value",
+            "Qty",
+            "Footprint",
+            "Component type"
+        ]);
+        const type = new Map(
+            table.rows.flatMap(row =>
+                row[0]!.split(",").map(reference => [reference, row[4]])
+            )
+        );
+        expect(type.get("IC23")).toBe("SMD");
+        expect(type.get("R65")).toBe("SMD");
+        expect(type.get("J1")).toBe("Through hole");
+        // Parts without a footprint, e.g. screws, aren't on the PCB.
+        expect(type.get("KK1")).toBe("");
+        expect(warnings).toEqual([]);
+    });
 });
 
 // --- Small synthetic projects ------------------------------------------------
@@ -264,6 +288,97 @@ describe("KiCad hierarchy", () => {
             ["R1,R2", "10k", "2", "R_0603", "ALT-A, ALT-B"],
             ["R3", "10k", "1", "R_0603", "ALT-C"],
             ["R4", "22k", "1", "R_0603", "ALT-D"]
+        ]);
+    });
+
+    it("reads the Component type of footprints on the PCB (#104)", async () => {
+        const part = (reference: string, value: string) =>
+            symbol(
+                reference,
+                value,
+                `(path "/${ROOT_UUID}" (reference "${reference}") (unit 1))`
+            );
+        const footprint = (reference: string, attr: string) =>
+            `(footprint "Lib:FP" (layer "F.Cu")
+                (property "Reference" "${reference}" (at 0 0) (layer "F.SilkS"))
+                ${attr})`;
+        const project = await loadKicadProject(
+            "/p/test.kicad_pro",
+            files({
+                "test.kicad_pro": PROJECT_JSON,
+                "test.kicad_sch": schematic(
+                    ROOT_UUID,
+                    [
+                        part("R1", "10k"),
+                        part("R2", "10k"),
+                        part("R3", "22k"),
+                        part("R4", "47k"),
+                        part("R5", "1k")
+                    ].join(" ")
+                ),
+                "test.kicad_pcb": `(kicad_pcb (version 20260206)
+                    ${footprint("R1", "(attr smd)")}
+                    ${footprint("R2", "(attr through_hole exclude_from_bom)")}
+                    ${footprint("R3", "(attr exclude_from_pos_files)")}
+                    ${footprint("R4", "")}
+                    ${footprint("LOGO1", "(attr board_only)")})`
+            })
+        );
+        expect(project.boardFile).toBe("test.kicad_pcb");
+        const { table, warnings } = project.variants[0]!;
+        expect(table.headers).toEqual([
+            "Reference",
+            "Value",
+            "Qty",
+            "Footprint",
+            "Component type"
+        ]);
+        expect(table.rows).toEqual([
+            ["R1,R2", "10k", "2", "R_0603", "SMD, Through hole"],
+            ["R3", "22k", "1", "R_0603", "Other"],
+            ["R4", "47k", "1", "R_0603", "Other"],
+            ["R5", "1k", "1", "R_0603", ""]
+        ]);
+        expect(warnings).toEqual([
+            "R5 isn't on the PCB, so Component type is empty for it. Updating the PCB from the schematic in KiCad fixes this."
+        ]);
+    });
+
+    it("has no Component type without a PCB, or with a field of its own (#104)", async () => {
+        const load = (pcb?: string, extra = "") =>
+            loadKicadProject(
+                "/p/test.kicad_pro",
+                files({
+                    "test.kicad_pro": PROJECT_JSON,
+                    "test.kicad_sch": schematic(
+                        ROOT_UUID,
+                        symbol(
+                            "R1",
+                            "10k",
+                            `(path "/${ROOT_UUID}" (reference "R1") (unit 1))`,
+                            extra
+                        )
+                    ),
+                    ...(pcb === undefined ? {} : { "test.kicad_pcb": pcb })
+                })
+            );
+        const none = await load();
+        expect(none.boardFile).toBeNull();
+        expect(none.variants[0]!.table.headers).not.toContain("Component type");
+
+        const own = await load(
+            '(kicad_pcb (footprint "Lib:FP" (property "Reference" "R1") (attr smd)))',
+            '(property "Component type" "Mine")'
+        );
+        expect(own.boardFile).toBeNull();
+        expect(own.variants[0]!.table.rows).toEqual([
+            ["R1", "10k", "1", "R_0603", "Mine"]
+        ]);
+
+        const broken = await load("(kicad_pcb (footprint");
+        expect(broken.boardFile).toBeNull();
+        expect(broken.warnings).toEqual([
+            expect.stringMatching(/^Can't read "test\.kicad_pcb"/)
         ]);
     });
 

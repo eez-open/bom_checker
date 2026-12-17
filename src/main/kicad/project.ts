@@ -9,9 +9,14 @@ import {
     formatAlternatives,
     parseAlternatives
 } from "../../shared/alternatives";
+import {
+    COMPONENT_TYPE_HEADER,
+    type ComponentType
+} from "../../shared/component-type";
 import type { CsvTable } from "../../shared/csv-import";
 import { compareReferences } from "../../shared/references";
 import { ALL_SUPPLIERS } from "../../shared/suppliers";
+import { readComponentTypes } from "./board";
 import {
     parseSchematic,
     type PlacedSymbol,
@@ -45,6 +50,9 @@ export interface KicadProject {
     warnings: string[];
     /** Fields the project's own BOM settings show; null if it has none. */
     bomFields: string[] | null;
+    /** The PCB file whose footprint types are the Component type column
+     *  (#104); null when there's no such column. */
+    boardFile: string | null;
 }
 
 /** DNP and exclude-from-BOM settings of a parent sheet. */
@@ -96,24 +104,88 @@ export async function loadKicadProject(
     readText: (path: string) => Promise<string>
 ): Promise<KicadProject> {
     const design = await readKicadDesign(projectPath, readText);
+    const board = await readBoard(design, readText);
+    // Symbols with a Component type field of their own keep it.
+    const ownField = design.units.some(unit =>
+        Object.hasOwn(unit.symbol.properties, COMPONENT_TYPE_HEADER)
+    );
+    const types = ownField ? null : board.types;
     return {
         name: design.name,
         path: design.path,
-        warnings: design.warnings,
+        warnings: [...design.warnings, ...board.warnings],
         bomFields: design.bomFields,
+        boardFile: types ? board.file : null,
         variants: design.variantNames.map(variant => {
             const { warnings, groups, partCount } = variantParts(
                 design,
                 variant
             );
+            if (types) {
+                warnings.push(...missingFromBoard(groups.flat(), types));
+            }
             return {
                 name: variant,
-                table: toTable(groups, design.fieldOrder),
+                table: toTable(groups, design.fieldOrder, types),
                 partCount,
                 warnings
             };
         })
     };
+}
+
+/** The footprint types of the project's PCB, <name>.kicad_pcb next to the
+ *  project (#104); none without a PCB. */
+async function readBoard(
+    design: KicadDesign,
+    readText: (path: string) => Promise<string>
+): Promise<{
+    file: string;
+    types: Map<string, ComponentType> | null;
+    warnings: string[];
+}> {
+    const file = `${design.name}.kicad_pcb`;
+    let text: string;
+    try {
+        text = await readText(join(dirname(design.path), file));
+    } catch {
+        return { file, types: null, warnings: [] };
+    }
+    try {
+        return { file, types: readComponentTypes(text), warnings: [] };
+    } catch (error) {
+        return {
+            file,
+            types: null,
+            warnings: [
+                `Can't read "${file}", so the parts' Component type isn't known: ${error instanceof Error ? error.message : String(error)}`
+            ]
+        };
+    }
+}
+
+/** A warning for parts in the BOM that aren't on the PCB yet. Parts
+ *  without a footprint, e.g. screws, never are. */
+function missingFromBoard(
+    parts: readonly Part[],
+    types: ReadonlyMap<string, ComponentType>
+): string[] {
+    const missing = parts
+        .filter(part => fieldValue(part, "Footprint") !== "")
+        .map(part => part.reference)
+        .filter(reference => !types.has(reference))
+        .sort(compareReferences);
+    if (missing.length === 0) {
+        return [];
+    }
+    const shown =
+        missing.length > 5
+            ? `${missing.slice(0, 5).join(", ")} and ${missing.length - 5} more`
+            : missing.join(", ");
+    return [
+        `${shown} ${missing.length === 1 ? "isn't" : "aren't"} on the PCB, so ${COMPONENT_TYPE_HEADER} is empty for ${missing.length === 1 ? "it" : "them"}. ` +
+            "Updating the PCB from the schematic in KiCad fixes this."
+    ];
 }
 
 export async function readKicadDesign(
@@ -456,10 +528,12 @@ function joinMissingNumbers(
 
 /** The BOM table: one row per group, with the fields in the project's
  *  order. The fields Alternative1, Alternative2… are one column,
- *  Alternatives (#97), after Footprint. */
+ *  Alternatives (#97), after Footprint; with the PCB's footprint types,
+ *  Component type (#104) follows. */
 function toTable(
     groups: readonly Part[][],
-    fieldOrder: readonly string[]
+    fieldOrder: readonly string[],
+    types: ReadonlyMap<string, ComponentType> | null
 ): CsvTable {
     const allFields = usedFields(groups.flat());
     const ordered = [
@@ -479,6 +553,7 @@ function toTable(
         "Qty",
         "Footprint",
         ...(alternativeFields.length > 0 ? [ALTERNATIVES_HEADER] : []),
+        ...(types ? [COMPONENT_TYPE_HEADER] : []),
         ...extraFields
     ];
     const rows = groups.map(group => {
@@ -500,6 +575,18 @@ function toTable(
                               alternativeFields.map(distinct).join(",")
                           )
                       )
+                  ]
+                : []),
+            ...(types
+                ? [
+                      [
+                          ...new Set(
+                              group.flatMap(part => {
+                                  const type = types.get(part.reference);
+                                  return type ? [type] : [];
+                              })
+                          )
+                      ].join(", ")
                   ]
                 : []),
             ...extraFields.map(distinct)

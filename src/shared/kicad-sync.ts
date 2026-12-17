@@ -9,6 +9,7 @@
 // version 0.4 or older), are offered unticked.
 
 import { ALTERNATIVES_HEADER, formatAlternatives } from "./alternatives";
+import { COMPONENT_TYPE_HEADER, componentTypeColumn } from "./component-type";
 import { suggestMapping, type CsvTable } from "./csv-import";
 import {
     partNumberKey,
@@ -21,6 +22,7 @@ import {
 import { normalizeCell } from "./part-number";
 import {
     addAlternativesColumn,
+    addCustomColumn,
     addSupplier,
     createRow,
     setCell
@@ -28,12 +30,16 @@ import {
 import { joinReferences, splitReferences } from "./references";
 import { SUPPLIERS } from "./suppliers";
 
-/** A BOM column: "value", "footprint", "pn:<supplier>", "custom:<id>" or
- *  "alternatives" (#97, as the table shows them: "A, B"). */
+/** A BOM column: "value", "footprint", "pn:<supplier>", "custom:<id>",
+ *  "alternatives" (#97, as the table shows them: "A, B") or, while the BOM
+ *  has no Component type column, "componentType" (#104). */
 export type SyncKey = string;
 
 /** The key of the Alternatives column (#97). */
 const ALTERNATIVES = "alternatives";
+/** The key of KiCad's Component type (#104) when the BOM has no column
+ *  for it; with one, it's the column's "custom:<id>". */
+const COMPONENT_TYPE = "componentType";
 
 /** KiCad's BOM for the variant, by reference. */
 export interface KicadBom {
@@ -49,9 +55,12 @@ export type SyncChange =
           kind: "column";
           id: string;
           /** The supplier whose part numbers KiCad has; none for the
-           *  Alternatives column (#97). */
+           *  Alternatives column (#97) and the Component type column. */
           supplier?: SupplierId;
-          /** Parts with a part number (or alternatives) in KiCad. */
+          /** The Component type column (#104), a text column. */
+          componentType?: true;
+          /** Parts with a part number (or alternatives, or a type) in
+           *  KiCad. */
           count: number;
       }
     | {
@@ -106,6 +115,10 @@ export function readKicadBom(project: Project, table: CsvTable): KicadBom {
             case "alternatives":
                 return ALTERNATIVES;
             default: {
+                if (header === COMPONENT_TYPE_HEADER) {
+                    const column = componentTypeColumn(project);
+                    return column ? `custom:${column.id}` : COMPONENT_TYPE;
+                }
                 const column = project.customColumns.find(
                     c => c.name === header
                 );
@@ -238,8 +251,24 @@ export function planSync(project: Project, kicad: KicadBom): SyncPlan {
     };
 
     // Supplier part numbers, and alternatives (#97), that KiCad has but
-    // the BOM has no column for.
+    // the BOM has no column for; and Component type (#104), unticked: it
+    // isn't imported unless asked for.
     for (const key of kicad.keys) {
+        if (key === COMPONENT_TYPE) {
+            const count = [...kicad.parts.values()].filter(v => v[key]).length;
+            if (count > 0) {
+                add(
+                    {
+                        kind: "column",
+                        id: `column:${COMPONENT_TYPE}`,
+                        componentType: true,
+                        count
+                    },
+                    false
+                );
+            }
+            continue;
+        }
         const column = columnKey(key);
         if (
             (column?.kind !== "partNumber" &&
@@ -370,7 +399,19 @@ export function applySync(
     const chosen = plan.changes.filter(change => selected.has(change.id));
     let next = project;
     for (const change of chosen) {
-        if (change.kind === "column") {
+        if (change.kind !== "column") {
+            continue;
+        }
+        if (change.componentType) {
+            const added = addCustomColumn(next, COMPONENT_TYPE_HEADER, "text");
+            next = added.project;
+            // KiCad's types now go to the new column.
+            kicad = renameKey(
+                kicad,
+                COMPONENT_TYPE,
+                `custom:${added.column.id}`
+            );
+        } else {
             next = change.supplier
                 ? addSupplier(next, change.supplier)
                 : addAlternativesColumn(next);
@@ -391,9 +432,11 @@ export function applySync(
         } else if (change.kind === "removed") {
             change.references.forEach(r => removed.add(r));
         } else if (change.kind === "column") {
-            const key = change.supplier
-                ? `pn:${change.supplier}`
-                : ALTERNATIVES;
+            const key = change.componentType
+                ? `custom:${componentTypeColumn(next)!.id}`
+                : change.supplier
+                  ? `pn:${change.supplier}`
+                  : ALTERNATIVES;
             for (const reference of bomReferences(next).keys()) {
                 const value = kicad.parts.get(reference)?.[key];
                 if (value) {
@@ -449,8 +492,12 @@ export function applySync(
     }
     next = { ...next, rows };
 
-    // Added parts.
+    // Added parts. A row's values are as the edits will leave them, e.g.
+    // in a column added just now.
     const keys = trackedKeys(next, kicad);
+    const syncedValue = (row: BomRow, key: SyncKey) =>
+        edits.findLast(edit => edit.rowId === row.id && edit.key === key)
+            ?.value ?? bomValue(row, key);
     for (const change of chosen) {
         if (change.kind !== "added") {
             continue;
@@ -463,7 +510,7 @@ export function applySync(
         const target = mateRows.length === 1 ? mateRows[0]! : undefined;
         if (
             target &&
-            keys.every(k => bomValue(target, k) === (values[k] ?? ""))
+            keys.every(k => syncedValue(target, k) === (values[k] ?? ""))
         ) {
             const references = splitReferences(target.reference);
             const joined: BomRow = {
@@ -513,6 +560,31 @@ export function applySync(
     const source = { ...next.source, kicadValues };
     delete source.unifiedAt;
     return { ...next, source };
+}
+
+/** KiCad's BOM with the column `from` called `to`. */
+function renameKey(kicad: KicadBom, from: SyncKey, to: SyncKey): KicadBom {
+    const rename = (values: Record<SyncKey, string>) => {
+        if (!(from in values)) {
+            return values;
+        }
+        const { [from]: value, ...others } = values;
+        return { ...others, [to]: value! };
+    };
+    const renamed = new Map<Record<SyncKey, string>, Record<SyncKey, string>>();
+    const parts = new Map(
+        [...kicad.parts].map(([reference, values]) => {
+            // Parts of a KiCad row share their values.
+            const next = renamed.get(values) ?? rename(values);
+            renamed.set(values, next);
+            return [reference, next];
+        })
+    );
+    return {
+        ...kicad,
+        parts,
+        keys: kicad.keys.map(key => (key === from ? to : key))
+    };
 }
 
 /** BOM rows to join into one (#55). */

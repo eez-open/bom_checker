@@ -525,11 +525,11 @@ A BOM doesn't have to come from a file. This is also the quickest way to test su
 
 **Building the table**
 - **Grouping:** rows are grouped like the Symbol Fields Table, by the project's group-by fields (`bom_settings`; Value + Footprint in the example). A group is **split** if its supplier part numbers or its approved alternatives (fields `Alternative1`, `Alternative2`…, #97) differ, so no part number is lost. An empty part number isn't a difference (#98): a part without one joins the parts that have one (`joinMissingNumbers`), unless it would fit two of the groups split off. References are sorted naturally, and Qty is the number of unique references.
-- **Columns:** supplier fields are detected by name. The `AlternativeN` fields become one `Alternatives` column after Footprint, in field-number order (#97). Other non-empty fields go through the same mapping dialog as CSV import. Always-empty fields, such as `MF`, `MP` and `PN` in the example, are hidden.
+- **Columns:** supplier fields are detected by name. The `AlternativeN` fields become one `Alternatives` column after Footprint, in field-number order (#97). With a PCB, `<project>.kicad_pcb`, a `Component type` column follows (#104): each footprint's `(attr …)` read by `kicad/board.ts`, `smd` → SMD, `through_hole` → Through hole, neither → Other, matched to the parts by the footprint's Reference. It isn't a KiCad field, so the import dialog starts it as *Don't import*; a custom text column named so is what the Rows filter (`type:<type>`) and Sync KiCad… (an unticked *Add a column* offer, then a custom column like any other) look for. Symbols with a `Component type` field of their own keep theirs, and the PCB isn't read for it. Only `loadKicadProject` reads the PCB: Update KiCad… doesn't need it, and doesn't write the column, since the symbols have no such field. Other non-empty fields go through the same mapping dialog as CSV import. Always-empty fields, such as `MF`, `MP` and `PN` in the example, are hidden.
 - **Golden test:** the DCP405plus project at commit `4d7d253` must give Default = 366 parts / 124 rows matching `BOM example.csv`, and Basic = 322 parts / 119 rows.
   - The CSV has one extra row, `M1`, which isn't in the current schematics, so the CSV was probably exported from a slightly different revision.
 - **Re-import:** importing again (KiCad or CSV) keeps the supplier data already collected. Results are stored per part number, so only part numbers that are new need collecting ("Only part numbers without data").
-- **Warnings:** a newer file format, symbols without a reference for their sheet, unannotated or duplicate references, and multi-unit parts whose units disagree in a way that changes whether the part is included.
+- **Warnings:** a newer file format, symbols without a reference for their sheet, unannotated or duplicate references, multi-unit parts whose units disagree in a way that changes whether the part is included, and parts with a footprint that aren't on the PCB (no Component type).
 
 The `kicad-cli sch export bom --variant` alternative was rejected. It requires KiCad 10.0.6+ installed, variant export had bugs until recently, and its output would still need parsing.
 
@@ -650,6 +650,10 @@ These points couldn't be settled from documentation and should be the first thin
 ---
 
 ## 15. Status
+
+### Version 0.16.1
+
+Component type: Import KiCad… and Sync KiCad… can add a Component type column from the footprints on the PCB, SMD, Through hole or Other, and the Rows filter shows the rows of one type (#104, section 9.2). The KiCad example has a cut-down copy of its PCB. Unit tests: 376; end-to-end tests: 35.
 
 ### Version 0.16.0
 

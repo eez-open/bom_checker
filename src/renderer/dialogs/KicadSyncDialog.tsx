@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { COMPONENT_TYPE_HEADER } from "../../shared/component-type";
 import {
     applySync,
     joinRows,
@@ -43,7 +44,9 @@ function describe(change: SyncChange): string {
         case "column":
             return change.supplier
                 ? `${SUPPLIERS[change.supplier].name}, with ${change.count} part number${change.count === 1 ? "" : "s"}`
-                : `Alternatives, for ${change.count} part${change.count === 1 ? "" : "s"}`;
+                : change.componentType
+                  ? `${COMPONENT_TYPE_HEADER} (SMD, Through hole or Other, from the PCB), for ${change.count} part${change.count === 1 ? "" : "s"}`
+                  : `Alternatives, for ${change.count} part${change.count === 1 ? "" : "s"}`;
         case "added":
             return `${change.references.join(", ")}${change.description ? ` · ${change.description}` : ""}`;
         case "removed":
@@ -162,6 +165,23 @@ export function KicadSyncDialog({ onClose }: { onClose: () => void }) {
             );
     }, [source.path, source.variant]);
 
+    const planned = state.kind === "ready" ? state.plan.changes : [];
+    // The Component type column (#104) is offered every time, unticked:
+    // it's a choice, not a change made in KiCad.
+    const option = planned.find(
+        change => change.kind === "column" && change.componentType
+    );
+    const changes = planned.filter(change => change !== option);
+    const changed = changes.length + joins.length > 0;
+    const toggle = (id: string, checked: boolean) => {
+        const next = new Set(selected);
+        if (checked) {
+            next.add(id);
+        } else {
+            next.delete(id);
+        }
+        setSelected(next);
+    };
     const apply = () => {
         if (state.kind !== "ready") {
             return;
@@ -175,13 +195,12 @@ export function KicadSyncDialog({ onClose }: { onClose: () => void }) {
                     state.plan,
                     selected,
                     unjoined,
-                    sort
+                    sort && changed
                 )
             );
         onClose();
     };
 
-    const changes = state.kind === "ready" ? state.plan.changes : [];
     return (
         <Modal
             title="Sync with the KiCad project"
@@ -189,7 +208,7 @@ export function KicadSyncDialog({ onClose }: { onClose: () => void }) {
             size="large"
             onClose={onClose}
             footer={
-                changes.length + joins.length > 0 ? (
+                changed || count > 0 ? (
                     <>
                         <button type="button" onClick={onClose}>
                             Cancel
@@ -229,7 +248,7 @@ export function KicadSyncDialog({ onClose }: { onClose: () => void }) {
                             {warning}
                         </p>
                     ))}
-                    {changes.length + joins.length === 0 ? (
+                    {!changed ? (
                         <p>
                             Nothing changed in KiCad that the BOM doesn&apos;t
                             have.
@@ -265,25 +284,13 @@ export function KicadSyncDialog({ onClose }: { onClose: () => void }) {
                                                         checked={selected.has(
                                                             change.id
                                                         )}
-                                                        onChange={event => {
-                                                            const next =
-                                                                new Set(
-                                                                    selected
-                                                                );
-                                                            if (
+                                                        onChange={event =>
+                                                            toggle(
+                                                                change.id,
                                                                 event.target
                                                                     .checked
-                                                            ) {
-                                                                next.add(
-                                                                    change.id
-                                                                );
-                                                            } else {
-                                                                next.delete(
-                                                                    change.id
-                                                                );
-                                                            }
-                                                            setSelected(next);
-                                                        }}
+                                                            )
+                                                        }
                                                     />
                                                     {describe(change)}
                                                 </label>
@@ -340,6 +347,18 @@ export function KicadSyncDialog({ onClose }: { onClose: () => void }) {
                                 where their references put them
                             </label>
                         </>
+                    )}
+                    {option && (
+                        <label className="checkbox">
+                            <input
+                                type="checkbox"
+                                checked={selected.has(option.id)}
+                                onChange={event =>
+                                    toggle(option.id, event.target.checked)
+                                }
+                            />
+                            Add a column: {describe(option)}
+                        </label>
                     )}
                 </div>
             )}
