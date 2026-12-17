@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-17
+
+### Added
+
+- **Component type** (#104): Import KiCad… offers a *Component type* field, the type of each part's footprint on the project's PCB (`<project>.kicad_pcb`): *SMD*, *Through hole* or *Other*, as KiCad's footprint properties have it. It starts as *Don't import*; imported as *Custom column (text)*, it's a **Component type** column. Sync KiCad… offers to add the column, unticked, and brings in types changed on the PCB once the BOM has it. Parts not on the PCB yet have no type, with a warning.
+- The **Rows** filter shows the *SMD*, *Through hole* or *Other* rows of a BOM with a Component type column, also before supplier data is collected.
+
 ## [0.16.0] - 2026-12-16
 
 ### Added
